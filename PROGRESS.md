@@ -4,7 +4,9 @@
 
 ## Now
 - **Slice:** — (ยังไม่เริ่ม)
+- **Branch:** main
 - **Step:** setup เสร็จ → ถัดไป: ตั้ง GitHub remote, `/speckit-constitution`
+- **Task:** —
 - **Blocked / รอ decision:** D9 (ใช้ PROTOTYPE.html ต่อ หรือทำ prototype ใหม่)
 
 ## Project setup
