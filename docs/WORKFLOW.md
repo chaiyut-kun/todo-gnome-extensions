@@ -77,3 +77,6 @@ flowchart TD
 > Execute task N of specs/NNN-x/impl-plan.md following AGENTS.md; TDD; commit per task.
 
 จากนั้นกลับมาที่ Antigravity เพื่อ verification + review
+
+## Tracking
+`PROGRESS.md` คือที่บอกว่าตอนนี้ทำถึงไหน (slice/step) และเรียนรู้ไปถึงระดับไหน. Agent ต้องอ่านไฟล์นี้ตอนเริ่ม session และอัปเดต (ช่อง Now, ตาราง Slices, Log 1 บรรทัด) ทุกครั้งที่จบขั้นตอน. ถ้า level ใน Learning จะเปลี่ยน ให้ agent ถาม user ก่อนแล้วค่อยแก้ (หลังจาก /teach หรือ review). ถ้าจะเพิ่ม topic ใหม่ใส่ได้เลย

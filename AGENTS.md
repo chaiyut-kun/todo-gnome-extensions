@@ -1,8 +1,9 @@
 # AGENTS.md
 
-อ่าน [docs/WORKFLOW.md](docs/WORKFLOW.md) ก่อนเริ่มงานทุกครั้ง แล้วอ่าน `GLOSSARY.md` (ถ้ามี) และ `.specify/memory/constitution.md`
+อ่าน [docs/WORKFLOW.md](docs/WORKFLOW.md) และ [PROGRESS.md](PROGRESS.md) ก่อนเริ่มงานทุกครั้ง แล้วอ่าน `GLOSSARY.md` (ถ้ามี) และ `.specify/memory/constitution.md`
 
 ## Rules
+- จบขั้นตอนไหนให้อัปเดต PROGRESS.md (Now, Slices, Log) ทันที
 - ภาษา: เอกสารไทยปนอังกฤษ; โค้ด, identifier, คำใน glossary เป็นอังกฤษ
 - `impl-plan.md` เก็บที่ `specs/NNN-x/impl-plan.md` (override default `docs/superpowers/plans/`)
 - ห้ามผ่าน gate (spec, plan, code review) โดยไม่ได้รับ approve จาก user
