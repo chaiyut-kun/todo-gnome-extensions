@@ -40,3 +40,5 @@
 
 ## Log
 - 2026-12-10 — Grilling workflow เสร็จ (D1–D16), setup repo + docs
+
+- 2026-12-10 — สร้าง docs/PLAYBOOK.md (reusable template สำหรับ init โปรเจกต์ถัดไป)
