@@ -22,6 +22,7 @@
 | D13 | เอกสารไทยปนอังกฤษ; โค้ด, identifier, คำใน glossary เป็นอังกฤษ |
 | D14 | รัน `/speckit-analyze` หลัง writing-plans โดยใช้ `impl-plan.md` แทน tasks.md; fallback `/speckit-converge` |
 | D15 | Offload implement ไป **opencode** (model: DeepSeek V4.1 Flash Free, effort medium) เฉพาะ task `[AI]` ที่เป็น pure core และมี test กำหนดไว้แล้ว. งาน UI (St/Clutter, panel, drag) อยู่กับ main model (Antigravity). ถ้า opencode ทำไม่ผ่าน 2 รอบ → ดึงกลับ. Gate 3 review โดย Antigravity เสมอ. `impl-plan.md` ต้อง self-contained (ไม่พึ่ง skill) |
+| D16 | Understand-Anything สำหรับการเรียนรู้ (ประหยัด token): ยังไม่รัน `understand` จนกว่าจะมีโค้ดจริง (จบ slice 001) หลังจากนั้นรันซ้ำแบบ incremental แค่ตอนจบ slice. ใช้ `understand-explain` หลัง task `[AI]`, `understand-diff` ก่อน Gate 3, `understand-chat` ถามเรื่อง codebase แทนการเปิดไฟล์ทีละไฟล์, `understand-domain` หลัง slice 003 เพื่อเทียบกับ GLOSSARY, `understand-dashboard` / `understand-onboard` ใช้ตามต้องการ (output ของ onboard ไปไว้ที่ `learning/`). เพิ่มโฟลเดอร์ output ของ graph ลง `.gitignore` ตอนรันครั้งแรก |
 
 ## Flow ต่อ 1 slice
 
@@ -39,8 +40,8 @@ flowchart TD
     G2 -->|"ME"| ME["คุณเขียนเอง (TDD)"] --> RV["requesting / receiving-code-review"]
     EX --> VER["verification-before-completion"]
     RV --> VER
-    VER --> CV["/speckit-converge"] --> G3{{"Gate 3: code-review + PR"}}
-    G3 --> FIN["finishing-a-development-branch"] --> RET["update GLOSSARY / ADR / learning"]
+    VER --> CV["/speckit-converge"] --> UD["understand-diff"] --> G3{{"Gate 3: code-review + PR"}}
+    G3 --> FIN["finishing-a-development-branch"] --> RET["update GLOSSARY / ADR / learning + understand (incremental)"]
 ```
 
 ## Artifact map
@@ -59,6 +60,9 @@ flowchart TD
 - `/teach` ก่อนช่วงที่เจอ concept ใหม่ (เช่น extension lifecycle ก่อน plan slice 001, TDD ก่อน task แรก)
 - `understand-explain` หลัง task `[AI]` ก่อน approve
 - `requesting-code-review` / `receiving-code-review` หลัง task `[ME]`
+- `understand-diff` ก่อน Gate 3 เพื่อเข้าใจว่าใน PR เปลี่ยนอะไรและมีความเสี่ยงตรงไหน
+- `understand` (incremental) ตอนจบแต่ละ slice เริ่มตั้งแต่ slice 001 แล้วใช้ `understand-chat` / `understand-dashboard` สำหรับทบทวน
+- `understand-domain` หลัง slice 003
 
 ## Slice roadmap
 1. `001-panel-indicator-create-list`
