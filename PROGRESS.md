@@ -3,23 +3,23 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** — (ยังไม่เริ่ม)
-- **Branch:** main
-- **Step:** setup เสร็จ → ถัดไป: ตั้ง GitHub remote, `/speckit-constitution`
+- **Slice:** 001-panel-indicator-create-list
+- **Branch:** 001-panel-indicator-create-list
+- **Step:** specify เสร็จ → ถัดไป: `/speckit-clarify`
 - **Task:** —
-- **Blocked / รอ decision:** D9 (ใช้ PROTOTYPE.html ต่อ หรือทำ prototype ใหม่)
+- **Blocked / รอ decision:** —
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
 - [ ] GitHub remote + push
-- [ ] `/speckit-constitution`
+- [x] `/speckit-constitution`
 
 ## Slices
 สถานะต่อขั้น: ⬜ ยังไม่เริ่ม · 🟡 กำลังทำ · ✅ เสร็จ · ⏭️ ข้าม
 
 | Slice | specify | clarify | checklist | Gate1 | plan | impl-plan | analyze | Gate2 | implement | converge | Gate3/PR | merged |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 001-panel-indicator-create-list | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 001-panel-indicator-create-list | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 002-edit-delete-undo | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -42,3 +42,5 @@
 - 2026-12-10 — Grilling workflow เสร็จ (D1–D16), setup repo + docs
 
 - 2026-12-10 — สร้าง docs/PLAYBOOK.md (reusable template สำหรับ init โปรเจกต์ถัดไป)
+- 2026-12-10 — สร้าง .specify/memory/constitution.md v1.0.0
+- 2026-12-10 — จบ /speckit-specify สำหรับ 001-panel-indicator-create-list (D9: ทำ prototype ใหม่ให้เข้ากับ GNOME extension ภายหลัง)
