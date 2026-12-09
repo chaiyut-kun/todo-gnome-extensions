@@ -15,7 +15,7 @@
 | D6 | Constitution input: pure core แยกจาก St/Clutter UI; TDD บังคับกับ core; data file เป็น JSON อ่านง่าย มี version เขียนแบบ atomic; perf budget สำหรับเครื่องสเปกต่ำ (เปิด menu <100ms, ไม่ polling); YAGNI |
 | D7 | Test: core ด้วย `gjs -m` + runner เล็ก ๆ; UI ทดสอบมือใน `dbus-run-session gnome-shell --devkit --wayland` |
 | D8 | รายละเอียด product (status set, priority, undo, กฎ sub-task) ให้ `/speckit-clarify` ถาม |
-| D9 | PROTOTYPE.html = visual reference — **รอยืนยัน** (ใช้ต่อ หรือทำใหม่ด้วย `prototype` skill) ก่อน specify slice 001. DESIGN-Documents.md ใช้เป็นตัวอย่าง format เท่านั้น |
+| D9 | PROTOTYPE.html เดิมไม่ยึดเป็น reference — จะทำ prototype ใหม่ให้เข้ากับ GNOME extension แล้วค่อยอัปเดต PROTOTYPE.html ภายหลัง. DESIGN-Documents.md ใช้เป็นตัวอย่าง format เท่านั้น |
 | D10 | domain-modeling แบบประหยัด token: `GLOSSARY.md` เฉพาะคำที่ตกลงแล้ว, ADR เฉพาะการตัดสินใจที่ย้อนกลับยาก, `speckit-specify` อ่าน GLOSSARY |
 | D11 | สื่อการสอนอยู่ที่ `learning/` (รัน `/teach` โดยชี้มาที่โฟลเดอร์นี้) |
 | D12 | GitHub remote; ปิดแต่ละ slice ด้วย PR (`pr` skill เขียน body + `code-review`) |
