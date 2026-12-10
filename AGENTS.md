@@ -17,3 +17,4 @@
 - Core (model, status transition, storage) ห้าม import St / Clutter / Main
 - TDD กับ core: เขียน test ที่ fail → เห็นมัน fail → implement → pass → commit
 - 1 commit ต่อ 1 task
+- GNOME 50 UI APIs: use `orientation: Clutter.Orientation.VERTICAL` on `St.BoxLayout` (never `vertical: true`); use `set_child(actor)` on `St.ScrollView` (never `add_child`); wrap `St.Label` via `clutter_text.line_wrap = true`, `Pango.WrapMode.WORD_CHAR`, and `Pango.EllipsizeMode.NONE`; register GObject subclasses with `static { GObject.registerClass(this); }` and manage signals with `connectObject(..., this)` / `disconnectObject(this)` in `_onDestroy()`. Verify uncertain GNOME 50 APIs against `/usr/share/gnome-shell/extensions/` before writing UI code.
