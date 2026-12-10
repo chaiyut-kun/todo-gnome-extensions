@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.simple-todo"
+          path="/org/gnome/shell/extensions/simple-todo/">
+    <key name="toggle-todo-menu" type="as">
+      <default>['&lt;Super&gt;k']</default>
+      <summary>Toggle Simple To-Do menu</summary>
+    </key>
+  </schema>
+</schemalist>
