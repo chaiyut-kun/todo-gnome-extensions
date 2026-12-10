@@ -279,7 +279,7 @@ git commit -m "feat(ui): implement Variant C panel indicator, lifecycle, and cre
 - Modify: `extension/extension.js`
 - Modify: `Makefile`
 
-- [ ] **Step 1: Create GSettings schema and compile**
+- [x] **Step 1: Create GSettings schema and compile**
 
 1. Create `extension/schemas/org.gnome.shell.extensions.simple-todo.gschema.xml`:
    ```xml
@@ -302,7 +302,7 @@ git commit -m "feat(ui): implement Variant C panel indicator, lifecycle, and cre
    ```
 4. Note: `schemas/gschemas.compiled` is in `.gitignore` — do NOT force-add it to git, but DO run `glib-compile-schemas extension/schemas/` locally so the extension can load the schema immediately.
 
-- [ ] **Step 2: Register & teardown keybinding in `extension/extension.js`**
+- [x] **Step 2: Register & teardown keybinding in `extension/extension.js`**
 
 - Import `Meta from 'gi://Meta'` and `Shell from 'gi://Shell'` (GNOME 50 ESM; verified against `/usr/share/gnome-shell/extensions/apps-menu@gnome-shell-extensions.gcampax.github.com/extension.js`).
 - In `enable()`:
@@ -327,13 +327,13 @@ git commit -m "feat(ui): implement Variant C panel indicator, lifecycle, and cre
   ```
 - Keep `extension/core/` completely untouched (Constitution §I).
 
-- [ ] **Step 3: Verify**
+- [x] **Step 3: Verify**
 
 1. Run `glib-compile-schemas extension/schemas/` (exit 0) and confirm `extension/schemas/gschemas.compiled` exists.
 2. Run `gjs -m tests/runner.js` → Expected: `23 passed, 0 failed` (exit code `0`).
 3. Manual devkit verification (for user / Antigravity): press `Super + K` to open and close the To-Do popover in Normal and Overview modes; disable/re-enable extension with no errors.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add extension/schemas/org.gnome.shell.extensions.simple-todo.gschema.xml extension/metadata.json extension/extension.js Makefile

@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** 002-edit-delete-undo
 - **Branch:** 002-edit-delete-undo
-- **Step:** implement ✅ (headless + smoke test) → รอ manual devkit verification / converge (แทรก Task 6 ของ Slice 001: `Super + K` global shortcut ให้ opencode)
-- **Task:** Slice 001 Task 6 ⬜ (opencode)
+- **Step:** implement ✅ (headless + smoke test) → รอ manual devkit verification / converge (Task 6 ของ Slice 001: `Super + K` global shortcut ทำเสร็จแบบ headless แล้ว รอ manual devkit verification)
+- **Task:** Slice 001 Task 6 ✅ (opencode)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -80,3 +80,4 @@
 - 2026-12-10 — จบ Task 2 [AI · opencode]: TDD red→green, `extension/core/undoStack.js` + `tests/undoStack.test.js` (LIFO, peek/clear, integration 5 deletions ข้าม StatusGroup) และเพิ่ม suite ใน `tests/runner.js` (รวมทั้งชุด 44 passed, 0 failed)
 - 2026-12-10 — จบ Task 3 [AI · Antigravity]: เพิ่ม Variant C CSS สำหรับ Priority indicator, inline edit card, hover delete, และ Undo bar ใน `extension/stylesheet.css` (44 passed, 0 failed)
 - 2026-12-10 — จบ Task 4 [AI · Antigravity]: implement Slice 002 UI ใน `extension/ui/todoIndicator.js` (Priority indicator, inline edit, hover delete, LIFO Undo + `Ctrl+Z`, FR-011 safe save); core tests 44 passed + GNOME Shell 50.6 devkit smoke test `State: ACTIVE` ไร้ JS error
+- 2026-12-10 — จบ Task 6 ของ Slice 001 [AI · opencode]: `Super + K` global shortcut (`extension/schemas/org.gnome.shell.extensions.simple-todo.gschema.xml`, `settings-schema` ใน `extension/metadata.json`, `Main.wm.addKeybinding`/`removeKeybinding` ใน `extension/extension.js`, `schemas:` target ใน `Makefile`, แก้ `.gitignore` ให้ตรง compiled path); `glib-compile-schemas` ผ่าน + `Gio.Settings` อ่าน `toggle-todo-menu = ["<Super>k"]`, core 44 passed/0 failed; รอ manual devkit verification (กด `Super + K` ใน Normal/Overview)
