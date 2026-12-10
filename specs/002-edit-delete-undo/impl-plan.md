@@ -101,7 +101,7 @@ git commit -m "feat(core): add updateTodo, deleteTodo, and restoreTodo"
 - Consumes: `test`, `assertEqual`, `assertDeepEqual` from `./harness.js`; `deleteTodo`, `restoreTodo`, `groupTodosByStatus` from `../extension/core/todoModel.js`
 - Produces: `export class UndoStack` (`push(action)`, `pop() -> UndoAction | null`, `peek() -> UndoAction | null`, `clear() -> void`, `get size() -> number`, `get isEmpty() -> boolean`)
 
-- [ ] **Step 1: Write failing tests in `tests/undoStack.test.js` and register in `tests/runner.js`**
+- [x] **Step 1: Write failing tests in `tests/undoStack.test.js` and register in `tests/runner.js`**
 
 เพิ่ม `'./undoStack.test.js'` ใน `SUITE_FILES` ของ `tests/runner.js` และเขียน test ใน `tests/undoStack.test.js` ครอบคลุม:
 - สถานะเริ่มต้นว่าง (`size === 0`, `isEmpty === true`, `peek() === null`, `pop() === null`)
@@ -109,21 +109,21 @@ git commit -m "feat(core): add updateTodo, deleteTodo, and restoreTodo"
 - `clear()` ล้าง stack จนว่างและสามารถ `push`/`pop` ใหม่ได้ตามปกติ
 - Integration test: ลบ 5 รายการข้าม `StatusGroup` (`todo`, `in_progress`, `done`), `push({ item: deletedItem, groupIndex })` ลง `UndoStack`, จากนั้น `pop()` แล้วเรียก `restoreTodo` ครบทั้ง 5 ครั้ง → `groupTodosByStatus` กลับมาตรงกับกลุ่มและลำดับเดิมทุกประการ
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `gjs -m tests/runner.js`
 Expected: FAIL (`extension/core/undoStack.js` does not exist)
 
-- [ ] **Step 3: Implement `export class UndoStack` in `extension/core/undoStack.js`**
+- [x] **Step 3: Implement `export class UndoStack` in `extension/core/undoStack.js`**
 
 Pure JS ESM (zero imports) เก็บ array ภายใน `_items` พร้อมเมธอด `push`, `pop`, `peek`, `clear`, และ getter `size`, `isEmpty`
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `gjs -m tests/runner.js`
 Expected: All suites (`todoModel`, `undoStack`, `storage`) PASS, exit code `0`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add extension/core/undoStack.js tests/undoStack.test.js tests/runner.js

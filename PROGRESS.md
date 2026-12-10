@@ -6,7 +6,7 @@
 - **Slice:** 002-edit-delete-undo
 - **Branch:** 002-edit-delete-undo
 - **Step:** Gate 2 ✅ → implement
-- **Task:** Task 1 ✅ → Task 2 [AI · opencode] — Pure LIFO `UndoStack`
+- **Task:** Task 2 ✅ → Task 3 [AI · Antigravity] — Variant C CSS (priority, inline edit, hover delete, undo bar)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -76,3 +76,4 @@
 - 2026-12-10 — จบ /speckit-analyze สำหรับ 002-edit-delete-undo และแก้ impl-plan.md ตามผลวิเคราะห์ (E1, B1, C1–C3, F1) รอ Gate 2
 - 2026-12-10 — ผ่าน Gate 2 (approve impl-plan.md) สำหรับ 002-edit-delete-undo พร้อมเริ่ม implement (Tasks 1–2 [AI · opencode], Tasks 3–4 [AI · Antigravity])
 - 2026-12-10 — จบ Task 1 [AI · opencode]: TDD red→green, `PRIORITY_LABELS` + `updateTodo`/`deleteTodo`/`restoreTodo` ใน `extension/core/todoModel.js` (29 tests ใน suite นี้; รวมทั้งชุด 40 passed, 0 failed)
+- 2026-12-10 — จบ Task 2 [AI · opencode]: TDD red→green, `extension/core/undoStack.js` + `tests/undoStack.test.js` (LIFO, peek/clear, integration 5 deletions ข้าม StatusGroup) และเพิ่ม suite ใน `tests/runner.js` (รวมทั้งชุด 44 passed, 0 failed)
