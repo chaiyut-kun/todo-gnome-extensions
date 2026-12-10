@@ -3,9 +3,13 @@ import {
     STATUS_ORDER,
     STATUS_LABELS,
     PRIORITIES,
+    PRIORITY_LABELS,
     createEmptyStore,
     createTodoItem,
     addTodo,
+    updateTodo,
+    deleteTodo,
+    restoreTodo,
     groupTodosByStatus,
     getStatusCounts,
 } from '../extension/core/todoModel.js';
@@ -142,4 +146,289 @@ test('getStatusCounts counts each status and the total', () => {
 
 test('getStatusCounts returns zeros for an empty list', () => {
     assertDeepEqual(getStatusCounts([]), { todo: 0, in_progress: 0, done: 0, total: 0 });
+});
+
+test('PRIORITY_LABELS maps every priority to its display label', () => {
+    assertDeepEqual(PRIORITY_LABELS, {
+        low: 'Low',
+        medium: 'Medium',
+        high: 'High',
+    });
+});
+
+test('updateTodo trims the title and preserves immutable fields and item order', () => {
+    const original = {
+        ...makeItem({ id: 'a', title: 'Old title' }),
+        subtasks: [],
+    };
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'first', title: 'First' }),
+            original,
+            makeItem({ id: 'last', title: 'Last', status: 'done' }),
+        ],
+    };
+
+    const result = updateTodo(store, 'a', { title: '  New title  ' });
+
+    assertEqual(result.ok, true);
+    assertDeepEqual(result.item, {
+        id: 'a',
+        title: 'New title',
+        status: 'todo',
+        priority: 'medium',
+        createdAt: '2026-12-10T00:00:00.000Z',
+        subtasks: [],
+    });
+    assertEqual(result.store.version, 1);
+    assertDeepEqual(
+        result.store.items.map(item => item.id),
+        ['first', 'a', 'last'],
+        'keeps the item position'
+    );
+    assertEqual(store.items[1].title, 'Old title', 'original store not mutated');
+    assertEqual(store.items[1].subtasks.length, 0, 'original extra fields not mutated');
+});
+
+test('updateTodo can update only the priority', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', priority: 'low' })] };
+
+    const result = updateTodo(store, 'a', { priority: 'high' });
+
+    assertEqual(result.ok, true);
+    assertDeepEqual(result.item, makeItem({ id: 'a', priority: 'high' }));
+    assertEqual(store.items[0].priority, 'low', 'original store not mutated');
+});
+
+test('updateTodo can update title and priority together', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+
+    const result = updateTodo(store, 'a', { title: 'Combined', priority: 'low' });
+
+    assertEqual(result.ok, true);
+    assertEqual(result.item.title, 'Combined');
+    assertEqual(result.item.priority, 'low');
+    assertEqual(result.item.status, 'todo', 'status preserved');
+    assertEqual(result.item.createdAt, '2026-12-10T00:00:00.000Z', 'createdAt preserved');
+});
+
+test('updateTodo rejects unknown ids without touching the store', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+
+    const result = updateTodo(store, 'missing', { title: 'New' });
+
+    assertEqual(result.ok, false);
+    assertEqual(result.error, 'Todo item not found');
+    assertDeepEqual(store.items, [makeItem({ id: 'a' })], 'store unchanged');
+});
+
+test('updateTodo rejects empty, whitespace-only, and non-string titles', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', title: 'Keep me' })] };
+
+    for (const title of ['', '   ', null, 123]) {
+        const result = updateTodo(store, 'a', { title });
+        assertEqual(result.ok, false, `title=${JSON.stringify(title)}`);
+        assertEqual(result.error, 'Title cannot be empty', `title=${JSON.stringify(title)}`);
+    }
+
+    assertEqual(store.items[0].title, 'Keep me', 'store unchanged');
+});
+
+test('updateTodo rejects priorities outside the PRIORITIES enum', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', priority: 'medium' })] };
+
+    for (const priority of ['urgent', '', null, 3]) {
+        const result = updateTodo(store, 'a', { priority });
+        assertEqual(result.ok, false, `priority=${JSON.stringify(priority)}`);
+        assertEqual(result.error, 'Invalid priority', `priority=${JSON.stringify(priority)}`);
+    }
+
+    assertEqual(store.items[0].priority, 'medium', 'store unchanged');
+});
+
+test('updateTodo rejects changes that are not a plain object', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', title: 'Keep me' })] };
+
+    for (const changes of [null, undefined, 'New title', [], 42]) {
+        const result = updateTodo(store, 'a', changes);
+        assertEqual(result.ok, false, `changes=${JSON.stringify(changes)}`);
+        assertEqual(typeof result.error, 'string', 'error is a string');
+    }
+
+    assertEqual(store.items[0].title, 'Keep me', 'store unchanged');
+});
+
+test('deleteTodo removes the item and reports its index within the StatusGroup', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'done' }),
+            makeItem({ id: 'c', status: 'todo' }),
+            makeItem({ id: 'd', status: 'in_progress' }),
+            makeItem({ id: 'e', status: 'todo' }),
+        ],
+    };
+
+    const result = deleteTodo(store, 'c');
+
+    assertEqual(result.ok, true);
+    assertDeepEqual(result.deletedItem, makeItem({ id: 'c', status: 'todo' }));
+    assertEqual(result.groupIndex, 1, 'second item among To Do items');
+    assertDeepEqual(
+        result.store.items.map(item => item.id),
+        ['a', 'b', 'd', 'e'],
+        'removes only the target'
+    );
+    assertDeepEqual(
+        store.items.map(item => item.id),
+        ['a', 'b', 'c', 'd', 'e'],
+        'original store not mutated'
+    );
+});
+
+test('deleteTodo reports groupIndex 0 for the only item in a StatusGroup', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'done' }),
+        ],
+    };
+
+    const result = deleteTodo(store, 'b');
+
+    assertEqual(result.ok, true);
+    assertEqual(result.groupIndex, 0);
+    assertDeepEqual(result.store.items.map(item => item.id), ['a']);
+});
+
+test('deleteTodo rejects unknown ids without touching the store', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+
+    const result = deleteTodo(store, 'missing');
+
+    assertEqual(result.ok, false);
+    assertEqual(result.error, 'Todo item not found');
+    assertDeepEqual(store.items.map(item => item.id), ['a'], 'store unchanged');
+});
+
+test('restoreTodo reinserts at the start, middle, and end of a StatusGroup', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'todo' }),
+            makeItem({ id: 'c', status: 'todo' }),
+        ],
+    };
+    const item = makeItem({ id: 'x', status: 'todo' });
+
+    const start = restoreTodo(store, item, 0);
+    assertEqual(start.ok, true);
+    assertDeepEqual(start.item, item);
+    assertDeepEqual(start.store.items.map(i => i.id), ['x', 'a', 'b', 'c']);
+
+    const middle = restoreTodo(store, item, 1);
+    assertDeepEqual(middle.store.items.map(i => i.id), ['a', 'x', 'b', 'c']);
+
+    const end = restoreTodo(store, item, 3);
+    assertDeepEqual(end.store.items.map(i => i.id), ['a', 'b', 'c', 'x']);
+
+    assertDeepEqual(
+        store.items.map(i => i.id),
+        ['a', 'b', 'c'],
+        'original store not mutated'
+    );
+});
+
+test('restoreTodo inserts within its StatusGroup without disturbing other statuses', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'done' }),
+            makeItem({ id: 'c', status: 'todo' }),
+        ],
+    };
+
+    const result = restoreTodo(store, makeItem({ id: 'x', status: 'todo' }), 1);
+
+    assertEqual(result.ok, true);
+    assertDeepEqual(
+        result.store.items.map(i => i.id),
+        ['a', 'b', 'x', 'c'],
+        'inserts before the second To Do item, not at array index 1'
+    );
+});
+
+test('restoreTodo brings back a StatusGroup that had become empty', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'done' }),
+        ],
+    };
+
+    const result = restoreTodo(store, makeItem({ id: 'x', status: 'in_progress' }), 0);
+
+    assertEqual(result.ok, true);
+    const groups = groupTodosByStatus(result.store.items);
+    assertDeepEqual(groups.map(group => group.key), ['todo', 'in_progress', 'done']);
+    assertDeepEqual(groups[1].items.map(item => item.id), ['x']);
+
+    const intoEmpty = restoreTodo(createEmptyStore(), makeItem({ id: 'first' }), 0);
+    assertEqual(intoEmpty.ok, true);
+    assertDeepEqual(intoEmpty.store.items.map(item => item.id), ['first']);
+});
+
+test('restoreTodo clamps groupIndex into the StatusGroup bounds', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'todo' }),
+        ],
+    };
+
+    const negative = restoreTodo(store, makeItem({ id: 'x', status: 'todo' }), -5);
+    assertEqual(negative.ok, true);
+    assertDeepEqual(negative.store.items.map(item => item.id), ['x', 'a', 'b']);
+
+    const oversize = restoreTodo(store, makeItem({ id: 'y', status: 'todo' }), 99);
+    assertEqual(oversize.ok, true);
+    assertDeepEqual(oversize.store.items.map(item => item.id), ['a', 'b', 'y']);
+
+    assertDeepEqual(store.items.map(item => item.id), ['a', 'b'], 'original store not mutated');
+});
+
+test('restoreTodo rejects duplicate ids', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+
+    const result = restoreTodo(store, makeItem({ id: 'a', title: 'Duplicate' }), 0);
+
+    assertEqual(result.ok, false);
+    assertEqual(result.error, 'Todo item already exists');
+    assertDeepEqual(store.items.map(item => item.id), ['a'], 'store unchanged');
+});
+
+test('restoreTodo rejects items that fail validation', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+    const invalidItems = [
+        null,
+        makeItem({ id: 'x', title: '   ' }),
+        makeItem({ id: 'x', priority: 'urgent' }),
+        makeItem({ id: 'x', status: 'archived' }),
+        makeItem({ id: 'x', createdAt: 'not-a-date' }),
+    ];
+
+    for (const item of invalidItems) {
+        const result = restoreTodo(store, item, 0);
+        assertEqual(result.ok, false, `item=${JSON.stringify(item)}`);
+        assertEqual(typeof result.error, 'string', 'error is a string');
+    }
+
+    assertDeepEqual(store.items.map(item => item.id), ['a'], 'store unchanged');
 });

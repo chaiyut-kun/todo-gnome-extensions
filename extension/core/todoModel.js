@@ -7,11 +7,20 @@ export const STATUS_LABELS = {
     done: 'Done',
 };
 export const PRIORITIES = ['low', 'medium', 'high'];
+export const PRIORITY_LABELS = {
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+};
 
 export const SCHEMA_VERSION = 1;
 const DEFAULT_STATUS = 'todo';
 const DEFAULT_PRIORITY = 'medium';
 const EMPTY_TITLE_ERROR = 'Title cannot be empty';
+const INVALID_PRIORITY_ERROR = 'Invalid priority';
+const INVALID_CHANGES_ERROR = 'Invalid changes';
+const NOT_FOUND_ERROR = 'Todo item not found';
+const DUPLICATE_ID_ERROR = 'Todo item already exists';
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 export function isPlainObject(value) {
@@ -114,6 +123,111 @@ export function addTodo(store, rawTitle, deps) {
     return {
         ok: true,
         store: { ...store, items: [item, ...store.items] },
+        item,
+    };
+}
+
+/**
+ * Pure function: returns a new store with the item updated in place.
+ * Only `title` and `priority` are editable; every other field is preserved.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @param {{ title?: string, priority?: 'low'|'medium'|'high' }} changes
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
+ */
+export function updateTodo(store, id, changes) {
+    if (!isPlainObject(changes))
+        return { ok: false, error: INVALID_CHANGES_ERROR };
+
+    const index = store.items.findIndex(item => item.id === id);
+    if (index === -1)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const updatedItem = { ...store.items[index] };
+
+    if (changes.title !== undefined) {
+        if (!isNonEmptyString(changes.title))
+            return { ok: false, error: EMPTY_TITLE_ERROR };
+        updatedItem.title = changes.title.trim();
+    }
+
+    if (changes.priority !== undefined) {
+        if (typeof changes.priority !== 'string' || !PRIORITIES.includes(changes.priority))
+            return { ok: false, error: INVALID_PRIORITY_ERROR };
+        updatedItem.priority = changes.priority;
+    }
+
+    const items = store.items.slice();
+    items[index] = updatedItem;
+
+    return {
+        ok: true,
+        store: { ...store, items },
+        item: updatedItem,
+    };
+}
+
+/**
+ * Pure function: returns a new store with the item removed.
+ * `groupIndex` is the item's 0-based position among items with the same status.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @returns {{ ok: true, store: TodoStore, deletedItem: TodoItem, groupIndex: number } | { ok: false, error: string }}
+ */
+export function deleteTodo(store, id) {
+    const index = store.items.findIndex(item => item.id === id);
+    if (index === -1)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const deletedItem = store.items[index];
+    const groupIndex = store.items
+        .slice(0, index)
+        .filter(item => item.status === deletedItem.status)
+        .length;
+
+    return {
+        ok: true,
+        store: { ...store, items: store.items.filter((_, i) => i !== index) },
+        deletedItem,
+        groupIndex,
+    };
+}
+
+/**
+ * Pure function: returns a new store with the item restored into its StatusGroup.
+ * `groupIndex` is clamped to [0, sameStatusCount].
+ * @param {TodoStore} store
+ * @param {TodoItem} item
+ * @param {number} groupIndex
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
+ */
+export function restoreTodo(store, item, groupIndex) {
+    const validationError = validateTodoItem(item, store.items.length);
+    if (validationError !== null)
+        return { ok: false, error: validationError };
+
+    if (store.items.some(existing => existing.id === item.id))
+        return { ok: false, error: DUPLICATE_ID_ERROR };
+
+    const matchingIndices = [];
+    store.items.forEach((existing, index) => {
+        if (existing.status === item.status)
+            matchingIndices.push(index);
+    });
+
+    const sameStatusCount = matchingIndices.length;
+    const requestedIndex = Number.isInteger(groupIndex) ? groupIndex : 0;
+    const clampedIndex = Math.max(0, Math.min(requestedIndex, sameStatusCount));
+
+    const items = store.items.slice();
+    if (clampedIndex === sameStatusCount)
+        items.push(item);
+    else
+        items.splice(matchingIndices[clampedIndex], 0, item);
+
+    return {
+        ok: true,
+        store: { ...store, items },
         item,
     };
 }
