@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0005: Extension Lifecycle, GNOME 50 UI &amp; Event Capture</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+  <script defer src="../assets/quiz.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Learning</strong>
+      <nav class="nav-links">
+        <a href="0001-zero-dep-test-runner.html">Lesson 1</a>
+        <a href="0002-pure-core-patterns.html">Lesson 2</a>
+        <a href="0003-atomic-storage-and-recovery.html">Lesson 3</a>
+        <a href="0004-manifest-and-st-stylesheet.html">Lesson 4</a>
+        <a href="0005-panel-indicator-lifecycle-and-events.html">Lesson 5</a>
+        <a href="../reference/0001-core-and-tdd-cheatsheet.html">Cheat Sheet 1</a>
+        <a href="../reference/0002-manifest-and-st-css-cheatsheet.html">Cheat Sheet 2</a>
+        <a href="../reference/0003-gnome50-ui-and-events-cheatsheet.html">Cheat Sheet 3</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Lesson 0005 · Task 5 (extension.js &amp; ui/todoIndicator.js)</div>
+    <h1>Extension Lifecycle, GNOME 50 UI และ Clutter Event Capture</h1>
+    <p class="lead">
+      ประกอบร่าง Pure Core เข้ากับ GNOME Shell 50.6 จริง: ตั้งแต่ <code>enable()</code> / <code>disable()</code>, การสร้าง <code>PanelMenu.Button</code> ด้วย <code>GObject.registerClass</code>, API เฉพาะรุ่นของ GNOME 50, ไปจนถึงการดัก <code>Escape</code> และ <code>n</code> ด้วย <code>captured-event</code>
+    </p>
+
+    <h2>1. Extension Lifecycle (<code>enable()</code> / <code>disable()</code>) &amp; Single-Load Pattern</h2>
+    <p>
+      GNOME Shell เรียก <code>enable()</code> ตอนเปิด extension (และตอนปลดล็อกหน้าจอ) และเรียก <code>disable()</code> ตอนปิด extension หรือล็อกหน้าจอ (ดู <a href="https://gjs.guide/extensions/development/creating.html" target="_blank" rel="noopener">GJS Guide — Creating an Extension</a>) ดังนั้นทุก widget, signal และ reference ที่สร้างใน <code>enable()</code> ต้องถูกทำลายใน <code>disable()</code> เพื่อไม่ให้เกิด memory leak
+    </p>
+    <p>
+      เพื่อให้เปิดเมนูได้เร็วกว่า <code>100ms</code> ตาม Constitution ข้อ V ไฟล์ <code>extension/extension.js</code> จึงโหลดไฟล์ JSON <strong>ครั้งเดียวใน <code>enable()</code></strong> แล้วส่งต่อให้ <code>TodoIndicator</code> render จาก memory:
+    </p>
+    <pre><code>// extension/extension.js
+export default class SimpleTodoExtension extends Extension {
+    enable() {
+        const storePath = getDefaultStorePath();
+        const initialLoadResult = loadStore(storePath);
+        this._indicator = new TodoIndicator({ initialLoadResult, storePath });
+        Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
+    }
+
+    disable() {
+        this._indicator?.destroy();
+        this._indicator = null;
+    }
+}</code></pre>
+    <ul>
+      <li><code>addToStatusArea(this.uuid, this._indicator, 0, 'right')</code> — วางไอคอนไว้ฝั่งขวาของ top bar ที่ index <code>0</code> (ซ้ายสุดของกลุ่มขวา ติดกับ Wi-Fi / Quick Settings)</li>
+      <li><code>this._indicator?.destroy(); this._indicator = null;</code> — คืน widget และ reference ทั้งหมดเมื่อ disable หรือ lock screen</li>
+    </ul>
+
+    <h2>2. <code>PanelMenu.Button</code>, <code>GObject.registerClass</code> และ GNOME 50 Widget Tree</h2>
+    <p>
+      คลาสที่สืบทอดจาก widget ของ GNOME (เช่น <code>PanelMenu.Button</code>) ต้องลงทะเบียนกับระบบ GObject ผ่าน <code>static { GObject.registerClass(this); }</code> (ดู <a href="https://gjs.guide/guides/gobject/subclassing.html" target="_blank" rel="noopener">GObject Subclassing</a>)
+    </p>
+    <div class="diagram">TodoIndicator (PanelMenu.Button, icon-only: checkbox-checked-symbolic)
+└── PopupMenu.PopupMenuSection
+    └── St.BoxLayout (.todo-popover, VERTICAL)
+        ├── Header (.todo-header)        — "To-Do" + total tasks
+        ├── Overview (.todo-overview)    — To Do | In Progress | Done
+        ├── Banner (.todo-banner)        — ซ่อนอยู่; แสดงเมื่อ corrupt / save error
+        ├── St.ScrollView (.todo-scroll) — set_child(listBox) → Empty หรือ Groups
+        ├── Composer (.todo-composer)    — ซ่อนอยู่; St.Entry + Cancel / Save
+        └── Footer (.todo-footer)        — "+ New task" + kbd hints (n / Esc)</div>
+
+    <div class="callout">
+      <strong>3 จุดสำคัญของ GNOME Shell 50 API ใน <code>todoIndicator.js</code>:</strong>
+      <ul>
+        <li><code>St.BoxLayout</code> ใช้ <code>orientation: Clutter.Orientation.VERTICAL</code> (ไม่ใช้ <code>vertical: true</code> ที่ถูกถอดแล้ว)</li>
+        <li><code>St.ScrollView</code> ใช้ <code>this._scrollView.set_child(this._listBox)</code> (ไม่ใช้ <code>add_child</code>)</li>
+        <li><code>St.Label</code> สำหรับชื่อยาว 200+ ตัวอักษรต้องตั้ง <code>clutter_text.line_wrap = true</code>, <code>Pango.WrapMode.WORD_CHAR</code> และ <code>Pango.EllipsizeMode.NONE</code> เพื่อไม่ให้ดัน popover กว้างเกิน <code>449px</code></li>
+      </ul>
+    </div>
+
+    <h2>3. Clutter Event Capture (<code>captured-event</code>), Focus Guard &amp; Cleanup</h2>
+    <p>
+      ปกติเมื่อกด <code>Escape</code> ใน popup menu ตัว <code>PopupMenu</code> จะรับ event แล้วปิดเมนูทันที แต่ความต้องการของเราคือ <strong>ถ้ากำลังพิมพ์ใน composer ให้ <code>Escape</code> ปิดเฉพาะ composer โดยไม่ปิดเมนู</strong> เราจึงดัก event ในรอบ <strong>Capture</strong> (วิ่งจากบนลงล่างก่อนถึงลูก) ด้วย <code>captured-event</code> บน <code>this.menu.actor</code>:
+    </p>
+    <div class="diagram">ผู้ใช้กดปุ่ม ──▶ [Capture Phase: menu.actor 'captured-event'] ──▶ [Target: St.Entry]
+                      │
+                      ├─ Escape + composer เปิดอยู่ → _closeComposer() + EVENT_STOP (เมนูไม่ปิด!)
+                      ├─ n + composer ปิด + focus ไม่ใช่ Entry → _openComposer() + EVENT_STOP
+                      └─ อื่น ๆ → EVENT_PROPAGATE (ปล่อยให้ PopupMenu / Entry ทำงานต่อ)</div>
+    <pre><code>// extension/ui/todoIndicator.js (_onMenuCapturedEvent)
+if (this._composerOpen &amp;&amp; symbol === Clutter.KEY_Escape) {
+    this._closeComposer();
+    return Clutter.EVENT_STOP;
+}
+
+if (!this._composerOpen &amp;&amp; symbol === Clutter.KEY_n) {
+    const focus = global.stage.get_key_focus();
+    if (!(focus instanceof St.Entry) &amp;&amp; !(focus instanceof Clutter.Text)) {
+        this._openComposer();
+        return Clutter.EVENT_STOP;
+    }
+}</code></pre>
+    <p>
+      สำหรับการจัดการ signal เราใช้ <code>connectObject(..., this)</code> เพื่อผูกอายุของ listener เข้ากับ <code>this</code> และเรียก <code>disconnectObject(this)</code> ใน <code>_onDestroy()</code> ก่อน <code>super._onDestroy()</code> ตาม <a href="https://gjs.guide/extensions/review-guidelines/review-guidelines.html" target="_blank" rel="noopener">Extension Review Guidelines</a>
+    </p>
+
+    <h2>4. Thin UI Shell → Pure Core (<code>_submitComposer</code> State Safety)</h2>
+    <p>
+      ชั้น UI ไม่ได้คำนวณหรือเขียนไฟล์เอง แต่เรียกใช้ <code>addTodo()</code> และ <code>saveStoreAtomic()</code> จาก <code>extension/core/</code> และจะอัปเดต <code>this._store</code> ใน memory <strong>เฉพาะเมื่อบันทึกลงดิสก์สำเร็จเท่านั้น</strong>:
+    </p>
+    <pre><code>const result = addTodo(this._store, this._entry.get_text());
+if (!result.ok) {
+    this._setComposerError(result.error);
+    return;
+}
+
+const saveResult = saveStoreAtomic(this._storePath, result.store, {
+    backupCorrupt: this._isCorrupt,
+});
+if (!saveResult.ok) {
+    // คง this._store เดิมไว้ แสดง error banner และเปิด composer ค้างไว้
+    this._banner = { title: 'Could not save task', body: saveResult.error };
+    this._updateBanner();
+    return;
+}
+
+this._store = result.store; // อัปเดตเมื่อ save ผ่านจริงเท่านั้น</code></pre>
+
+    <h2>5. ทดสอบความเข้าใจ (Predict &amp; Retrieve)</h2>
+    <div class="quiz-box" data-quiz>
+      <div class="quiz-header">
+        <strong>แบบฝึกหัดทบทวน (5 ข้อ)</strong>
+        <span class="quiz-score">คะแนน: 0 / 5</span>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="GNOME Shell เรียก disable() ตอนปิด extension หรือ lock screen จึงต้อง destroy() และล้าง reference ให้หมดเพื่อกัน leak">
+        <div class="quiz-prompt">1. เหตุใด <code>disable()</code> ใน <code>extension.js</code> จึงต้องเรียก <code>this._indicator?.destroy()</code> และตั้งค่าเป็น <code>null</code>?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพื่อบังคับให้บันทึกไฟล์ todos.json ลงดิสก์</button>
+          <button class="quiz-option">เพื่อคืนทรัพยากรเมื่อปิดหรือล็อกหน้าจอ</button>
+          <button class="quiz-option">เพื่อให้ไฟล์ stylesheet.css โหลดซ้ำอัตโนมัติ</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="ใน GNOME Shell 50 St.BoxLayout ใช้ orientation: Clutter.Orientation.VERTICAL และ St.ScrollView ใช้ set_child()">
+        <div class="quiz-prompt">2. ข้อใดคือการใช้ API ของ <code>St.BoxLayout</code> และ <code>St.ScrollView</code> ที่ถูกต้องใน GNOME Shell 50?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">vertical: true และ scrollView.add_child()</button>
+          <button class="quiz-option">direction: 'column' และ scrollView.append()</button>
+          <button class="quiz-option">orientation: Clutter.Orientation.VERTICAL และ set_child()</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="captured-event ทำงานก่อน PopupMenu จะรับ Escape และ EVENT_STOP จะหยุดไม่ให้ event วิ่งต่อไปปิดเมนู">
+        <div class="quiz-prompt">3. ทำไม <code>_onMenuCapturedEvent</code> จึงต้องคืนค่า <code>Clutter.EVENT_STOP</code> เมื่อกด <code>Escape</code> ขณะ composer เปิดอยู่?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพื่อหยุด event ไม่ให้ PopupMenu ปิดตัวเอง</button>
+          <button class="quiz-option">เพื่อส่งข้อความไปบันทึกใน todoModel.js</button>
+          <button class="quiz-option">เพื่อให้ St.Entry ลบข้อความทีละตัวอักษร</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="การเช็ก global.stage.get_key_focus() ช่วยให้พิมพ์ตัว n ในช่องข้อความได้ตามปกติโดยไม่เปิด composer ซ้ำ">
+        <div class="quiz-prompt">4. การตรวจ <code>global.stage.get_key_focus()</code> ก่อนเปิด composer ด้วยปุ่ม <code>n</code> มีไว้เพื่ออะไร?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพื่อเปลี่ยนตำแหน่งไอคอนบน top bar ด้านขวา</button>
+          <button class="quiz-option">เพื่อกันคีย์ลัด n ชนกับการพิมพ์ตัว n ในช่อง</button>
+          <button class="quiz-option">เพื่อให้ St.ScrollView เลื่อนลงล่างสุดเสมอ</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="หาก saveStoreAtomic ล้มเหลว เราต้องไม่เปลี่ยน this._store และเปิด composer ค้างไว้เพื่อไม่ให้ข้อมูลบนจอไม่ตรงกับดิสก์">
+        <div class="quiz-prompt">5. ใน <code>_submitComposer()</code> หาก <code>saveStoreAtomic()</code> คืนค่า <code>{ ok: false }</code> ระบบควรทำอย่างไร?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">อัปเดต this._store แล้วปิด composer ทันที</button>
+          <button class="quiz-option">ลบไฟล์ todos.json เดิมแล้วสร้างใหม่ทันที</button>
+          <button class="quiz-option">คง this._store เดิมไว้และแสดง error banner</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <button class="quiz-reset" type="button">ทำแบบฝึกหัดใหม่</button>
+    </div>
+
+    <h2>6. Primary Sources &amp; ขั้นตอนถัดไป</h2>
+    <ul>
+      <li><strong>GJS Guide:</strong> <a href="https://gjs.guide/extensions/development/creating.html" target="_blank" rel="noopener">Creating an Extension</a> (lifecycle <code>enable()</code> / <code>disable()</code> และ <code>PanelMenu.Button</code>)</li>
+      <li><strong>GJS Guide:</strong> <a href="https://gjs.guide/guides/gobject/subclassing.html" target="_blank" rel="noopener">GObject Subclassing</a> (<code>GObject.registerClass</code>)</li>
+      <li><strong>GJS Guide:</strong> <a href="https://gjs.guide/extensions/review-guidelines/review-guidelines.html" target="_blank" rel="noopener">Extension Review Guidelines</a> (การคืนทรัพยากรและ cleanup signals)</li>
+    </ul>
+
+    <div class="callout">
+      <strong>พร้อมไปต่อหรือยัง?</strong>
+      ลองทำ quiz ด้านบนให้ครบแล้วกลับมาบอกคะแนนหรือถามจุดที่สงสัยในแชทได้เลยครับ (เช่น เรื่อง <code>captured-event</code> หรือการทดสอบใน <code>gnome-shell --devkit --wayland</code>)
+    </div>
+
+    <nav class="footer-nav">
+      <a href="0004-manifest-and-st-stylesheet.html">← Lesson 4: Manifest &amp; St CSS</a>
+      <a href="../reference/0003-gnome50-ui-and-events-cheatsheet.html">เปิด Cheat Sheet 3 →</a>
+    </nav>
+  </main>
+</body>
+</html>

@@ -18,6 +18,12 @@
   มาตรฐานตำแหน่งเก็บข้อมูลผู้ใช้บน Linux (`XDG_DATA_HOME` / `GLib.get_user_data_dir()`)
 - [MDN Web Docs — `TextDecoder`](https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder)
   คู่มือการถอดรหัส UTF-8 พร้อม `{ fatal: true }` เพื่อตรวจจับไฟล์ที่ byte เสียหาย
+- [GJS Guide — Creating an Extension](https://gjs.guide/extensions/development/creating.html)
+  เอกสารทางการเรื่อง lifecycle `enable()` / `disable()` และ `PanelMenu.Button`
+- [GJS Guide — GObject Subclassing](https://gjs.guide/guides/gobject/subclassing.html)
+  คู่มือการลงทะเบียนคลาสด้วย `GObject.registerClass` ใน GJS ESM
+- [GJS Guide — Extension Review Guidelines](https://gjs.guide/extensions/review-guidelines/review-guidelines.html)
+  แนวทางตรวจรับ GNOME Shell extension (signal cleanup, resource disposal, no leaks)
 
 ## Wisdom (Communities)
 

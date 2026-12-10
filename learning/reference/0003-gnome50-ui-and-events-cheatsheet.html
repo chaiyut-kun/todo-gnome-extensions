@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cheat Sheet 0003: GNOME 50 UI, Lifecycle &amp; Event Capture</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Reference</strong>
+      <nav class="nav-links">
+        <a href="../lessons/0004-manifest-and-st-stylesheet.html">Lesson 4</a>
+        <a href="../lessons/0005-panel-indicator-lifecycle-and-events.html">Lesson 5</a>
+        <a href="0001-core-and-tdd-cheatsheet.html">Cheat Sheet 1</a>
+        <a href="0002-manifest-and-st-css-cheatsheet.html">Cheat Sheet 2</a>
+        <a href="0003-gnome50-ui-and-events-cheatsheet.html">Cheat Sheet 3</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Reference 0003 · Quick Cheat Sheet</div>
+    <h1>GNOME 50 UI, Lifecycle &amp; Event Capture</h1>
+    <p class="lead">สรุปสั้นสำหรับเขียนและรีวิว GNOME Shell 50+ UI (<code>extension.js</code> และ <code>ui/*.js</code>)</p>
+
+    <h2>1. Extension Lifecycle</h2>
+    <ul>
+      <li><code>enable()</code> — โหลด store ครั้งเดียว, สร้าง <code>PanelMenu.Button</code>, และเพิ่มเข้า <code>Main.panel.addToStatusArea(this.uuid, indicator, 0, 'right')</code></li>
+      <li><code>disable()</code> — เรียก <code>this._indicator?.destroy(); this._indicator = null;</code> เสมอ (ทำงานทั้งตอนปิด extension และ lock screen)</li>
+    </ul>
+
+    <h2>2. GNOME Shell 50 API Pitfalls</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Widget / งาน</th>
+          <th>ใช้ได้ใน GNOME 50</th>
+          <th>แบบเก่าที่ห้ามใช้</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>St.BoxLayout</code> แนวตั้ง</td>
+          <td><code>orientation: Clutter.Orientation.VERTICAL</code></td>
+          <td><code>vertical: true</code></td>
+        </tr>
+        <tr>
+          <td><code>St.ScrollView</code> ใส่ลูก</td>
+          <td><code>scrollView.set_child(box)</code></td>
+          <td><code>scrollView.add_child(box)</code></td>
+        </tr>
+        <tr>
+          <td><code>St.Label</code> ตัดบรรทัด</td>
+          <td><code>clutter_text.line_wrap = true</code> + <code>Pango.WrapMode.WORD_CHAR</code></td>
+          <td>อาศัย CSS <code>overflow-wrap</code></td>
+        </tr>
+        <tr>
+          <td>Subclass GObject</td>
+          <td><code>static { GObject.registerClass(this); }</code></td>
+          <td><code>GObject.registerClass(class ...)</code> แบบเก่า</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Clutter Event Capture (<code>captured-event</code>)</h2>
+    <ul>
+      <li><code>Clutter.EVENT_STOP</code> — หยุด event ทันที (ใช้เมื่อ <code>Escape</code> ปิด composer โดยไม่ปิด <code>PopupMenu</code> หรือกันตัว <code>n</code> ไหลเข้า <code>St.Entry</code>)</li>
+      <li><code>Clutter.EVENT_PROPAGATE</code> — ปล่อยให้ widget ถัดไปรับ event ตามปกติ</li>
+      <li>ตรวจ focus ก่อนยิง shortcut ตัวอักษร: <code>!(focus instanceof St.Entry) &amp;&amp; !(focus instanceof Clutter.Text)</code></li>
+    </ul>
+
+    <h2>4. Signal Cleanup &amp; Safe Submit</h2>
+    <ul>
+      <li>ผูก signal ด้วย <code>obj.connectObject('signal', handler, this)</code> และถอดใน <code>_onDestroy()</code> ด้วย <code>obj?.disconnectObject(this)</code></li>
+      <li>อัปเดต <code>this._store</code> ใน UI <strong>เฉพาะเมื่อ <code>saveStoreAtomic()</code> คืน <code>{ ok: true }</code></strong> เพื่อไม่ให้ state ใน memory นำหน้าข้อมูลบนดิสก์</li>
+    </ul>
+
+    <nav class="footer-nav">
+      <a href="../lessons/0005-panel-indicator-lifecycle-and-events.html">← กลับไป Lesson 5</a>
+      <a href="0002-manifest-and-st-css-cheatsheet.html">ดู Cheat Sheet 2</a>
+    </nav>
+  </main>
+</body>
+</html>

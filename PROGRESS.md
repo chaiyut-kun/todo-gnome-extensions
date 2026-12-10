@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** 001-panel-indicator-create-list
 - **Branch:** 001-panel-indicator-create-list
-- **Step:** `implement` — จบ Task 4 (`metadata.json` + `stylesheet.css`) → ถัดไป: Task 5 `[AI]` (`todoIndicator.js` + `extension.js`)
-- **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → ถัดไป Task 5 `[AI]`
+- **Step:** `implement` — จบ Task 5 (`todoIndicator.js` + `extension.js`) → ถัดไป: ทดสอบ UI ใน `gnome-shell --devkit --wayland` → `/speckit-converge`
+- **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → Task 5 ✅ (รอ manual devkit verification)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -58,3 +58,5 @@
 - 2026-12-10 — จบ Task 3 [AI]: TDD red→green, `extension/core/storage.js` + `tests/storage.test.js` (23 passed, 0 failed)
 - 2026-12-10 — จบ Task 4 [AI]: สร้าง `extension/metadata.json` (GNOME 50) + `extension/stylesheet.css` (Variant C St CSS)
 - 2026-12-10 — เพิ่มสื่อการสอน `/teach` สำหรับ Task 4: `learning/lessons/0004-manifest-and-st-stylesheet.html` และ `learning/reference/0002-manifest-and-st-css-cheatsheet.html`
+- 2026-12-10 — จบ Task 5 [AI]: สร้าง `extension/ui/todoIndicator.js` + `extension/extension.js` (Variant C popover, `n`/`Enter`/`Escape` capture, corrupt banner & backup); `gjs -m tests/runner.js` 23 passed, 0 failed; รอ manual devkit verification
+- 2026-12-10 — เพิ่มสื่อการสอน `/teach` สำหรับ Task 5: `learning/lessons/0005-panel-indicator-lifecycle-and-events.html` และ `learning/reference/0003-gnome50-ui-and-events-cheatsheet.html`

@@ -230,7 +230,7 @@ git commit -m "feat(ui): add GNOME 50 extension manifest and Variant C styles"
   - `TodoIndicator` (`GObject.registerClass` subclass of `PanelMenu.Button`)
   - `SimpleTodoExtension` (`enable()`, `disable()`)
 
-- [ ] **Step 1: Implement `extension/ui/todoIndicator.js` and `extension/extension.js`**
+- [x] **Step 1: Implement `extension/ui/todoIndicator.js` and `extension/extension.js`**
 
 - `extension/ui/todoIndicator.js`:
   - `PanelMenu.Button(0.0, 'To-Do', false)` พร้อม icon-only `St.Icon` (`icon_name: 'checkbox-checked-symbolic'`, `style_class: 'system-status-icon'`)
@@ -262,7 +262,7 @@ git commit -m "feat(ui): add GNOME 50 extension manifest and Variant C styles"
    ```
    ตรวจสอบ US1 (icon ข้าง Wi-Fi, เปิด/ปิด `< 100ms` โดยวัดเวลา `open-state-changed` ด้วย `GLib.get_monotonic_time()`, empty state), US2 (`+ New task` / `n`, `Enter`, `Escape`, กันค่าว่าง), US3 (reload session แล้วยังอยู่, corrupt file banner + backup เมื่อสร้างงานใหม่)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add extension/ui/todoIndicator.js extension/extension.js
