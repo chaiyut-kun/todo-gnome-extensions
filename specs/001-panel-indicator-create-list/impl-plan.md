@@ -251,7 +251,7 @@ git commit -m "feat(ui): add GNOME 50 extension manifest and Variant C styles"
   - `enable()`: โหลด `loadStore(getDefaultStorePath())` ครั้งเดียวแล้วสร้าง `new TodoIndicator({ initialLoadResult, storePath })` เพิ่มเข้า `Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right')`
   - `disable()`: เรียก `this._indicator?.destroy(); this._indicator = null;`
 
-- [ ] **Step 2: Run headless core tests + manual GNOME Shell devkit verification**
+- [x] **Step 2: Run headless core tests + manual GNOME Shell devkit verification**
 
 1. Run: `gjs -m tests/runner.js` → Expected: PASS (exit code `0`)
 2. Symlink & run devkit:

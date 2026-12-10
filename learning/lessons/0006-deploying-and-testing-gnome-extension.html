@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0006: การติดตั้ง ทดสอบด้วย Devkit และนำ Extension ไปใช้จริง</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+  <script defer src="../assets/quiz.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Learning</strong>
+      <nav class="nav-links">
+        <a href="0001-zero-dep-test-runner.html">Lesson 1</a>
+        <a href="0002-pure-core-patterns.html">Lesson 2</a>
+        <a href="0003-atomic-storage-and-recovery.html">Lesson 3</a>
+        <a href="0004-manifest-and-st-stylesheet.html">Lesson 4</a>
+        <a href="0005-panel-indicator-lifecycle-and-events.html">Lesson 5</a>
+        <a href="0006-deploying-and-testing-gnome-extension.html">Lesson 6</a>
+        <a href="../reference/0001-core-and-tdd-cheatsheet.html">Cheat Sheet 1</a>
+        <a href="../reference/0002-manifest-and-st-css-cheatsheet.html">Cheat Sheet 2</a>
+        <a href="../reference/0003-gnome50-ui-and-events-cheatsheet.html">Cheat Sheet 3</a>
+        <a href="../reference/0004-gnome-extension-deploy-and-debug-cheatsheet.html">Cheat Sheet 4</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Lesson 0006 · Deployment, Devkit &amp; Real-World Usage</div>
+    <h1>การติดตั้ง ทดสอบด้วย Devkit และนำ GNOME Extension ไปใช้จริง</h1>
+    <p class="lead">
+      ทำไมสร้าง symlink แล้วสั่ง <code>gnome-extensions enable</code> ถึงขึ้นว่า <em>does not exist</em>? บทนี้สรุปกลไกการสแกน extension บน Wayland, การทดสอบแยก session ด้วย <code>gnome-shell --devkit</code>, และการนำ extension ไปใช้จริงบน desktop หลัก
+    </p>
+
+    <h2>1. จากโฟลเดอร์ <code>extension/</code> ใน Repo ไปสู่ GNOME Shell จริง</h2>
+    <p>
+      GNOME Shell มองหา user extensions ที่ <code>~/.local/share/gnome-shell/extensions/&lt;uuid&gt;/</code> โดยชื่อโฟลเดอร์<strong>ต้องตรงกับ <code>uuid</code> ใน <code>metadata.json</code> ทุกตัวอักษร</strong>
+    </p>
+    <ul>
+      <li><strong>ระหว่างพัฒนา (Symlink):</strong> ใช้ <code>ln -sfn</code> ชี้ path เต็มของ <code>extension/</code> ใน repo เข้าไปที่โฟลเดอร์ extensions เพื่อแก้โค้ดแล้วทดสอบได้ทันทีโดยไม่ต้องก๊อปปี้ไฟล์ซ้ำ</li>
+      <li><strong>แจกจ่าย / ติดตั้งจริง (Package):</strong> ใช้ <code>gnome-extensions pack</code> เพื่อบีบอัดเป็นไฟล์ <code>.shell-extension.zip</code> แล้วติดตั้งด้วย <code>gnome-extensions install</code> (ดู <a href="https://gjs.guide/extensions/development/creating.html#packaging" target="_blank" rel="noopener">GJS Guide — Packaging</a>)</li>
+    </ul>
+    <pre><code># 1. Symlink สำหรับพัฒนา (ใช้ path เต็มเสมอ)
+mkdir -p ~/.local/share/gnome-shell/extensions
+ln -sfn /home/chai/Documents/cs/pr9/projects/todo-extension/extension \
+  ~/.local/share/gnome-shell/extensions/simple-todo@chaiyut-kun</code></pre>
+
+    <h2>2. Wayland Session Scanning &amp; วิธีเปิดใช้งานบน Desktop หลัก</h2>
+    <p>
+      บน <strong>Wayland</strong> ตัว GNOME Shell จะสแกนหา extension ใหม่<strong>เฉพาะตอนเริ่ม session (login)</strong> เท่านั้น (ต่างจาก X11 สมัยก่อนที่กด <code>Alt+F2</code> แล้วพิมพ์ <code>r</code> เพื่อ reload ได้)
+    </p>
+    <div class="callout">
+      <strong>ทำไมถึงเจอ <code>Extension "simple-todo@chaiyut-kun" does not exist</code>?</strong>
+      เพราะคุณสร้าง symlink <em>หลังจาก</em> login เข้า desktop ไปแล้ว ตัว GNOME Shell หลักจึงยังไม่รู้จักโฟลเดอร์ใหม่ และถ้าไปเปิดหน้าต่าง devkit ใน <code>dbus-run-session</code> แยก แต่รัน <code>gnome-extensions enable</code> ใน terminal ปกติ คำสั่งจะวิ่งไปถาม host session เดิมอยู่ดี
+    </div>
+    <p><strong>วิธีนำ extension ไปใช้จริงบน Desktop หลัก:</strong></p>
+    <ol>
+      <li>สร้าง symlink (หรือติดตั้งด้วย <code>gnome-extensions install</code>)</li>
+      <li><strong>Log out แล้ว Log in ใหม่ 1 ครั้ง</strong> เพื่อให้ GNOME Shell สแกนเจอ <code>simple-todo@chaiyut-kun</code></li>
+      <li>เปิดใช้งานด้วย <code>gnome-extensions enable simple-todo@chaiyut-kun</code> (หรือเปิดผ่านแอป Extensions)</li>
+    </ol>
+    <p>
+      ส่วนตำแหน่งบน top bar นั้น <code>Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right')</code> จะแทรกไอคอนไว้<strong>ซ้ายสุดของกลุ่มด้านขวา</strong> (อยู่ถัดไปทางซ้ายของ clipboard indicator, tab ภาษา, และ Wi-Fi) โดยไม่ชนหรือทับกับไอคอนอื่นที่มีอยู่แล้ว
+    </p>
+
+    <h2>3. การทดสอบแบบปลอดภัยด้วย <code>gnome-shell --devkit --wayland</code></h2>
+    <p>
+      ใน GNOME 49–50 คำสั่ง <code>gnome-shell --devkit --wayland</code> จะเปิดหน้าต่างจำลอง GNOME Shell แยกออกมา (nested session) ทำให้แก้โค้ดแล้วทดสอบได้โดยไม่ต้อง log out จากหน้าจอหลัก และบน Fedora 44 ต้องติดตั้ง package <code>mutter-devkit</code> ก่อน:
+    </p>
+    <pre><code>sudo dnf install mutter-devkit</code></pre>
+    <p>
+      จากนั้นใช้ <code>dbus-run-session</code> เพื่อแยก D-Bus ออกมาเฉพาะหน้าต่าง devkit และรอจน devkit บูตเสร็จก่อนสั่ง <code>enable</code> ภายใน session เดียวกัน:
+    </p>
+    <pre><code>dbus-run-session -- bash -c '
+  gnome-shell --devkit --wayland &amp;
+  SHELL_PID=$!
+  until gnome-extensions list 2&gt;/dev/null | grep -q simple-todo@chaiyut-kun; do sleep 1; done
+  gnome-extensions enable simple-todo@chaiyut-kun
+  gnome-extensions info simple-todo@chaiyut-kun
+  wait $SHELL_PID
+'</code></pre>
+
+    <h2>4. Troubleshooting Checklist เมื่อ Extension ไม่ขึ้นหรือ Error</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>สิ่งที่ตรวจ</th>
+          <th>คำสั่งที่ใช้</th>
+          <th>ผลที่ควรเห็น</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1. Symlink &amp; Manifest</td>
+          <td><code>ls -la ~/.local/share/gnome-shell/extensions/simple-todo@chaiyut-kun/metadata.json</code></td>
+          <td>ชี้ไปที่ <code>extension/metadata.json</code> ได้จริง</td>
+        </tr>
+        <tr>
+          <td>2. สถานะการทำงาน</td>
+          <td><code>gnome-extensions info simple-todo@chaiyut-kun</code></td>
+          <td><code>Enabled: Yes</code> และ <code>State: ACTIVE</code></td>
+        </tr>
+        <tr>
+          <td>3. Global Kill-Switch</td>
+          <td><code>gsettings get org.gnome.shell disable-user-extensions</code></td>
+          <td><code>false</code> (ถ้าเป็น <code>true</code> extension ผู้ใช้ทั้งหมดจะถูกปิด)</td>
+        </tr>
+        <tr>
+          <td>4. Runtime JS Errors</td>
+          <td><code>journalctl --user -f -o cat /usr/bin/gnome-shell</code></td>
+          <td>ดู stack trace ทันทีเมื่อเกิด error (ดู <a href="https://gjs.guide/extensions/development/debugging.html" target="_blank" rel="noopener">Debugging Guide</a>)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>5. ทดสอบความเข้าใจ (Predict &amp; Retrieve)</h2>
+    <div class="quiz-box" data-quiz>
+      <div class="quiz-header">
+        <strong>แบบฝึกหัดทบทวน (5 ข้อ)</strong>
+        <span class="quiz-score">คะแนน: 0 / 5</span>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="GNOME Shell บน Wayland สแกนหา extension ใหม่เฉพาะตอนเริ่ม session จึงต้อง log out/in หรือรัน devkit ใหม่">
+        <div class="quiz-prompt">1. เหตุใดหลังสร้าง symlink ใหม่แล้วรัน <code>gnome-extensions enable</code> บน Wayland จึงอาจขึ้นว่า <em>does not exist</em>?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพราะ Shell สแกน extension ใหม่ตอนเริ่ม session เท่านั้น</button>
+          <button class="quiz-option">เพราะ symlink ใช้ไม่ได้กับไฟล์ metadata.json</button>
+          <button class="quiz-option">เพราะต้องคอมไพล์ไฟล์ JavaScript เป็นไบนารีก่อน</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="dbus-run-session สร้าง D-Bus แยกสำหรับ devkit คำสั่ง enable จึงต้องรันภายใน session เดียวกัน">
+        <div class="quiz-prompt">2. ทำไมคำสั่ง <code>gnome-extensions enable</code> สำหรับทดสอบใน devkit จึงต้องรันอยู่ใน <code>dbus-run-session</code> เดียวกัน?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพื่อเพิ่มสิทธิ์ root ให้เขียนไฟล์ลง /usr/share</button>
+          <button class="quiz-option">เพื่อปิดการทำงานของ clipboard indicator ชั่วคราว</button>
+          <button class="quiz-option">เพื่อให้คำสั่งคุยกับ devkit แทน host session หลัก</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="บน Fedora 44 / GNOME 50 คำสั่ง gnome-shell --devkit ต้องอาศัย package mutter-devkit เพื่อเปิดหน้าต่างจำลอง">
+        <div class="quiz-prompt">3. ถ้ารัน <code>gnome-shell --devkit --wayland</code> แล้วไม่มีหน้าต่างจำลองเด้งขึ้นมาบน Fedora 44 ควรเช็ก package ใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">gjs-devel</button>
+          <button class="quiz-option">mutter-devkit</button>
+          <button class="quiz-option">gnome-tweaks</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="index 0 ของกลุ่ม 'right' จะแทรกไอคอนไว้ซ้ายสุดของกลุ่มขวา โดยไม่ทับกับ clipboard indicator หรือ Wi-Fi">
+        <div class="quiz-prompt">4. เมื่อใช้ <code>addToStatusArea(uuid, indicator, 0, 'right')</code> บน top bar ที่มี clipboard indicator และ Wi-Fi อยู่แล้ว ผลจะเป็นอย่างไร?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">แทรกไอคอนไว้ทางซ้ายสุดของกลุ่มขวาโดยไม่ทับกัน</button>
+          <button class="quiz-option">แทนที่ไอคอน clipboard indicator ที่อยู่ตำแหน่งเดิม</button>
+          <button class="quiz-option">ย้ายไอคอนไปอยู่ด้านซ้ายสุดติดกับปุ่ม Activities</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="gnome-extensions info แสดง State (ACTIVE/ERROR) และ journalctl แสดง stack trace ของ GNOME Shell">
+        <div class="quiz-prompt">5. คำสั่งใดใช้ตรวจว่า extension ทำงานอยู่จริง (<code>State: ACTIVE</code>) หรือมี JS error ตอนโหลด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">gjs -m extension/extension.js</button>
+          <button class="quiz-option">ln -sfn extension/metadata.json</button>
+          <button class="quiz-option">gnome-extensions info และ journalctl --user</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <button class="quiz-reset" type="button">ทำแบบฝึกหัดใหม่</button>
+    </div>
+
+    <h2>6. Primary Sources &amp; ขั้นตอนถัดไป</h2>
+    <ul>
+      <li><strong>GJS Guide:</strong> <a href="https://gjs.guide/extensions/development/debugging.html" target="_blank" rel="noopener">Debugging Extensions</a> (การใช้ <code>journalctl</code> และ nested/devkit session)</li>
+      <li><strong>GJS Guide:</strong> <a href="https://gjs.guide/extensions/development/creating.html#packaging" target="_blank" rel="noopener">Packaging &amp; Installing</a> (คำสั่ง <code>gnome-extensions pack</code> / <code>install</code>)</li>
+    </ul>
+
+    <div class="callout">
+      <strong>พร้อมไปต่อหรือยัง?</strong>
+      ลองทำ quiz ด้านบนให้ครบแล้วกลับมาบอกคะแนนหรือถามจุดที่สงสัยในแชทได้เลยครับ จากนี้เราพร้อมเข้าสู่ <code>/speckit-converge</code> และ Gate 3 (Code Review + PR) ของ Slice 001 แล้ว!
+    </div>
+
+    <nav class="footer-nav">
+      <a href="0005-panel-indicator-lifecycle-and-events.html">← Lesson 5: Lifecycle &amp; Events</a>
+      <a href="../reference/0004-gnome-extension-deploy-and-debug-cheatsheet.html">เปิด Cheat Sheet 4 →</a>
+    </nav>
+  </main>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cheat Sheet 0004: Deploy, Devkit &amp; Debug GNOME Extension</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Reference</strong>
+      <nav class="nav-links">
+        <a href="../lessons/0005-panel-indicator-lifecycle-and-events.html">Lesson 5</a>
+        <a href="../lessons/0006-deploying-and-testing-gnome-extension.html">Lesson 6</a>
+        <a href="0001-core-and-tdd-cheatsheet.html">Cheat Sheet 1</a>
+        <a href="0002-manifest-and-st-css-cheatsheet.html">Cheat Sheet 2</a>
+        <a href="0003-gnome50-ui-and-events-cheatsheet.html">Cheat Sheet 3</a>
+        <a href="0004-gnome-extension-deploy-and-debug-cheatsheet.html">Cheat Sheet 4</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Reference 0004 · Quick Cheat Sheet</div>
+    <h1>Deploy, Devkit &amp; Debug GNOME Extension</h1>
+    <p class="lead">รวมคำสั่งสำหรับติดตั้ง ทดสอบใน devkit และแก้ปัญหา GNOME Shell 50 extension บน Wayland</p>
+
+    <h2>1. Dev Symlink &amp; เปิดใช้บน Desktop หลัก</h2>
+    <pre><code>mkdir -p ~/.local/share/gnome-shell/extensions
+ln -sfn /home/chai/Documents/cs/pr9/projects/todo-extension/extension \
+  ~/.local/share/gnome-shell/extensions/simple-todo@chaiyut-kun
+# จากนั้น Log out &amp; Log in 1 ครั้งบน Wayland แล้วรัน:
+gnome-extensions enable simple-todo@chaiyut-kun</code></pre>
+
+    <h2>2. ทดสอบใน Devkit (แยก Session, ไม่ต้อง Log out)</h2>
+    <pre><code>sudo dnf install mutter-devkit
+dbus-run-session -- bash -c '
+  gnome-shell --devkit --wayland &amp;
+  SHELL_PID=$!
+  until gnome-extensions list 2&gt;/dev/null | grep -q simple-todo@chaiyut-kun; do sleep 1; done
+  gnome-extensions enable simple-todo@chaiyut-kun
+  gnome-extensions info simple-todo@chaiyut-kun
+  wait $SHELL_PID
+'</code></pre>
+
+    <h2>3. คำสั่งจัดการ Extension</h2>
+    <ul>
+      <li><code>gnome-extensions info simple-todo@chaiyut-kun</code> — ดูสถานะ (<code>ACTIVE</code> / <code>ERROR</code>)</li>
+      <li><code>gnome-extensions disable simple-todo@chaiyut-kun</code> — ปิดชั่วคราว</li>
+      <li><code>gnome-extensions pack extension/</code> — แพ็กเป็น <code>.shell-extension.zip</code></li>
+      <li><code>gnome-extensions install --force &lt;zip&gt;</code> — ติดตั้งจากไฟล์ zip</li>
+    </ul>
+
+    <h2>4. Troubleshooting</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>อาการ</th>
+          <th>สาเหตุหลัก</th>
+          <th>คำสั่งเช็ก / แก้</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>Extension ... does not exist</code></td>
+          <td>Wayland ยังไม่สแกน symlink ใหม่ หรือสั่งผิด D-Bus session</td>
+          <td>Log out/in ใหม่ หรือรันใน <code>dbus-run-session</code> เดียวกับ devkit</td>
+        </tr>
+        <tr>
+          <td><code>--devkit</code> ไม่มีหน้าต่างขึ้น</td>
+          <td>ยังไม่ได้ติดตั้ง <code>mutter-devkit</code></td>
+          <td><code>sudo dnf install mutter-devkit</code></td>
+        </tr>
+        <tr>
+          <td>เปิดไม่ได้ทั้งที่เห็นชื่อแล้ว</td>
+          <td><code>disable-user-extensions</code> เป็น <code>true</code> หรือมี JS error</td>
+          <td><code>journalctl --user -f -o cat /usr/bin/gnome-shell</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <nav class="footer-nav">
+      <a href="../lessons/0006-deploying-and-testing-gnome-extension.html">← กลับไป Lesson 6</a>
+      <a href="0003-gnome50-ui-and-events-cheatsheet.html">ดู Cheat Sheet 3</a>
+    </nav>
+  </main>
+</body>
+</html>

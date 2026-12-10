@@ -24,6 +24,8 @@
   คู่มือการลงทะเบียนคลาสด้วย `GObject.registerClass` ใน GJS ESM
 - [GJS Guide — Extension Review Guidelines](https://gjs.guide/extensions/review-guidelines/review-guidelines.html)
   แนวทางตรวจรับ GNOME Shell extension (signal cleanup, resource disposal, no leaks)
+- [GJS Guide — Debugging Extensions](https://gjs.guide/extensions/development/debugging.html)
+  คู่มือการใช้ `journalctl` และ devkit/nested session สำหรับดีบัก GNOME Shell extension บน Wayland
 
 ## Wisdom (Communities)
 
