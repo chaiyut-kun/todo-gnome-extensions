@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** 001-panel-indicator-create-list (merged)
-- **Branch:** main
-- **Step:** `ready` — จบ `retro` ของ Slice 001 ครบแล้ว (GLOSSARY, Learning, `/understand`) → ถัดไป: เริ่ม `002-edit-delete-undo` (`/speckit-specify`)
-- **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → Task 5 ✅
+- **Slice:** 002-edit-delete-undo
+- **Branch:** 002-edit-delete-undo
+- **Step:** Gate 2 ✅ → implement
+- **Task:** Task 1 ✅ → Task 2 [AI · opencode] — Pure LIFO `UndoStack`
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -20,7 +20,7 @@
 | Slice | specify | clarify | checklist | Gate1 | plan | impl-plan | analyze | Gate2 | implement | converge | Gate3/PR | merged |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 002-edit-delete-undo | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
 | 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
@@ -67,3 +67,12 @@
 - 2026-12-10 — Merge branch 001-panel-indicator-create-list เข้า main แบบ local (ข้าม GitHub PR ตาม user) และลบ branch เดิม; 23/23 core tests ผ่าน
 - 2026-12-10 — Retro Slice 001 (1–2): สร้าง GLOSSARY.md (7 คำ), ตรวจ ADR (ไม่ต้องเพิ่มจาก 0001), อัปเดต Learning levels ใน PROGRESS.md
 - 2026-12-10 — Retro Slice 001 (3): รัน /understand (full rebuild, exclude learning/) ถึง 97f69f7 (33 files, 57 nodes, 76 edges, 6 layers, 6 tour steps)
+- 2026-12-10 — จบ /speckit-specify สำหรับ 002-edit-delete-undo (สร้าง branch, spec.md, checklists/requirements.md)
+- 2026-12-10 — จบ /speckit-clarify สำหรับ 002-edit-delete-undo (คลิก TodoItem เพื่อ edit, hover แสดงปุ่ม Delete, Priority จุดสี/แถบสี 3 ระดับ, Undo stack หลายชั้น + Ctrl+Z ตลอดช่วงเปิด popover, สลับฟอร์มยกเลิกของเดิมไม่เซฟ)
+- 2026-12-10 — จบ /speckit-checklist สำหรับ 002-edit-delete-undo (สร้าง checklists/spec-review.md 20 ข้อ รอ review ก่อน Gate 1)
+- 2026-12-10 — ผ่าน Gate 1 (approve spec) สำหรับ 002-edit-delete-undo (เติมรายละเอียด 5 จุดจาก spec-review.md และติ๊กครบ 20/20)
+- 2026-12-10 — จบ /speckit-plan สำหรับ 002-edit-delete-undo (สร้าง plan.md, research.md, data-model.md, contracts/core-api.md, quickstart.md)
+- 2026-12-10 — จบ writing-plans สำหรับ 002-edit-delete-undo (สร้าง impl-plan.md 4 tasks: Tasks 1–2 [AI · opencode], Tasks 3–4 [AI · Antigravity])
+- 2026-12-10 — จบ /speckit-analyze สำหรับ 002-edit-delete-undo และแก้ impl-plan.md ตามผลวิเคราะห์ (E1, B1, C1–C3, F1) รอ Gate 2
+- 2026-12-10 — ผ่าน Gate 2 (approve impl-plan.md) สำหรับ 002-edit-delete-undo พร้อมเริ่ม implement (Tasks 1–2 [AI · opencode], Tasks 3–4 [AI · Antigravity])
+- 2026-12-10 — จบ Task 1 [AI · opencode]: TDD red→green, `PRIORITY_LABELS` + `updateTodo`/`deleteTodo`/`restoreTodo` ใน `extension/core/todoModel.js` (29 tests ใน suite นี้; รวมทั้งชุด 40 passed, 0 failed)
