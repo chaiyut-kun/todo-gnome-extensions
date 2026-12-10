@@ -9,6 +9,7 @@
 - ห้ามผ่าน gate (spec, plan, code review) โดยไม่ได้รับ approve จาก user
 - Task ติดป้าย `[ME]` = user เขียนเอง: ห้าม implement ให้ ให้ guide/อธิบายแทน. `[AI]` = agent ทำได้
 - user ยังไม่มีประสบการณ์ ให้อธิบาย concept ใหม่สั้น ๆ ก่อนลงมือ
+- ก่อน guide งาน `[ME]` หรือเริ่ม plan ให้เช็กระดับความรู้และ record ใน `PROGRESS.md` / `learning/learning-records/` (ถ้ามี) เพื่อปรับระดับการอธิบายให้ตรงจุด
 
 ## Coding rules (ทุก agent รวม opencode)
 - GNOME 50 ESM เท่านั้น: `import St from 'gi://St'`, `export default class extends Extension` พร้อม `enable()` / `disable()`. ห้ามใช้ `imports.gi` หรือ `init()` แบบเก่า
