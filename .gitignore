@@ -3,3 +3,4 @@ node_modules/
 schemas/gschemas.compiled
 .DS_Store
 __pycache__/
+.ua/

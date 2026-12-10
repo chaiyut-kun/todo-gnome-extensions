@@ -147,7 +147,7 @@ git commit -m "feat(core): add todo model, validation, and status grouping"
   - `backupCorruptFile(filePath, timestamp?) -> string | null`
   - `saveStoreAtomic(filePath, store, options?) -> { ok: true } | { ok: false, error: string }`
 
-- [ ] **Step 1: Write failing tests in `tests/storage.test.js` and register in `tests/runner.js`**
+- [x] **Step 1: Write failing tests in `tests/storage.test.js` and register in `tests/runner.js`**
 
 ใช้ temp directory ใน `/tmp/simple-todo-test-<pid>` (ลบหลังจบ test) ทดสอบ:
 - `loadStore(missingPath)` → `{ ok: true, status: 'empty', store: { version: 1, items: [] } }`
@@ -159,21 +159,21 @@ git commit -m "feat(core): add todo model, validation, and status grouping"
 - Rapid 5 consecutive `saveStoreAtomic` calls → โหลดกลับมาได้ครบทั้ง 5 items เรียง newest first
 - Forward compatibility: item ที่มี field `subtasks: []` เพิ่มเติมถูกเก็บและโหลดกลับมาได้ครบ
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `gjs -m tests/runner.js`
 Expected: FAIL (`storage.js` does not exist yet)
 
-- [ ] **Step 3: Implement `extension/core/storage.js`**
+- [x] **Step 3: Implement `extension/core/storage.js`**
 
 Import เฉพาะ `gi://GLib`, `gi://Gio`, และ `./todoModel.js`. ใช้ `GLib.mkdir_with_parents(parentDir, 0o700)` และ `GLib.file_set_contents(filePath, serializeStore(store))` สำหรับ atomic write; `loadStore` และ `parseStore` ต้องไม่ throw exception.
 
-- [ ] **Step 4: Run tests to verify they pass**
+- [x] **Step 4: Run tests to verify they pass**
 
 Run: `gjs -m tests/runner.js`
 Expected: All `todoModel` + `storage` tests PASS, exit code `0`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add extension/core/storage.js tests/storage.test.js tests/runner.js

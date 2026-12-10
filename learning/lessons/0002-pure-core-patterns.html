@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0002: Pure Core Patterns จาก todoModel.js</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+  <script defer src="../assets/quiz.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Learning</strong>
+      <nav class="nav-links">
+        <a href="0001-zero-dep-test-runner.html">Lesson 1: Test Runner</a>
+        <a href="0002-pure-core-patterns.html">Lesson 2: Pure Core</a>
+        <a href="../reference/0001-core-and-tdd-cheatsheet.html">Cheat Sheet</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Lesson 0002 · Task 2 (todoModel.js)</div>
+    <h1>4 แนวคิดจาก <code>todoModel.js</code>: Pure Core, DI, Immutability และ Result Pattern</h1>
+    <p class="lead">
+      ทำไมโค้ด domain model แค่ 115 บรรทัดถึงออกแบบให้รับ <code>deps</code>, คืน array ใหม่ทุกครั้ง, และแยกฟังก์ชันที่ <code>throw</code> กับฟังก์ชันที่คืน <code>{ ok: false }</code>
+    </p>
+
+    <h2>1. Functional Core, Imperative Shell</h2>
+    <p>
+      สังเกตบรรทัดแรกของ <code>extension/core/todoModel.js</code>: มัน import แค่ <code>gi://GLib</code> เท่านั้น <strong>ไม่มี</strong> <code>St</code>, <code>Clutter</code> หรือ <code>Main</code> ของ GNOME Shell เลย
+    </p>
+    <p>
+      แนวคิดนี้เรียกว่า <strong>Functional Core, Imperative Shell</strong>:
+    </p>
+    <ul>
+      <li><strong>Functional Core (<code>extension/core/</code>):</strong> รับข้อมูลเข้า → คำนวณ → คืนข้อมูลออก ไม่มี UI และไม่มี I/O ทำให้ทดสอบด้วย <code>gjs -m</code> ได้ทันทีโดยไม่ต้องเปิด GNOME Shell</li>
+      <li><strong>Imperative Shell (<code>extension/ui/</code>):</strong> เป็นเปลือกบาง ๆ ที่รับคลิกจากผู้ใช้ เรียก Core แล้วเอาผลลัพธ์ไปวาดบนหน้าจอ</li>
+    </ul>
+
+    <h2>2. Dependency Injection (<code>deps</code>) เพื่อ Test ที่คาดเดาได้</h2>
+    <p>
+      การสร้าง To-Do 1 รายการต้องใช้ <code>id</code> แบบสุ่ม และเวลาปัจจุบัน <code>createdAt</code> ถ้าเขียน <code>GLib.uuid_string_random()</code> และ <code>new Date().toISOString()</code> ตรง ๆ โดยไม่เปิดช่องให้เปลี่ยนได้ unit test จะเช็คค่าที่แน่นอนไม่ได้
+    </p>
+    <pre><code>// จาก extension/core/todoModel.js
+export function createTodoItem(rawTitle, deps = {}) {
+    ...
+    const idGenerator = deps.idGenerator ?? (() =&gt; GLib.uuid_string_random());
+    const now = deps.now ?? (() =&gt; new Date().toISOString());
+    return { id: idGenerator(), title, status: 'todo', priority: 'medium', createdAt: now() };
+}</code></pre>
+    <p>
+      ตอนใช้งานจริงไม่ส่ง <code>deps</code> ก็จะได้ค่าสุ่มและเวลาจริงอัตโนมัติ แต่ตอนรัน test เราส่ง <code>FIXED_DEPS</code> เข้าไปแทน ทำให้ผลลัพธ์เหมือนเดิม 100% ทุกรอบ (deterministic)
+    </p>
+
+    <h2>3. Immutability: ไม่แก้ของเดิม (<code>[item, ...store.items]</code>)</h2>
+    <p>
+      ใน <code>addTodo(store, rawTitle, deps)</code> เราไม่ได้ใช้ <code>store.items.unshift(item)</code> แต่สร้าง object และ array ใหม่:
+    </p>
+    <pre><code>return {
+    ok: true,
+    store: { ...store, items: [item, ...store.items] },
+    item,
+};</code></pre>
+    <ul>
+      <li><strong>ไม่เกิด side-effect แอบแฝง:</strong> โค้ดส่วนอื่นที่ถือ <code>store</code> เก่าอยู่จะไม่ถูกเปลี่ยนข้อมูลกลางอากาศ</li>
+      <li><strong>ปูทางสู่ Undo (Slice 002):</strong> แค่เก็บ reference ของ <code>store</code> ก่อนหน้าไว้ ก็ย้อนกลับได้ทันที</li>
+    </ul>
+
+    <h2>4. Throw vs Result Pattern (<code>{ ok, store, error }</code>)</h2>
+    <p>
+      ทำไม <code>createTodoItem</code> ถึง <code>throw new Error('Title cannot be empty')</code> แต่ <code>addTodo</code> กลับจับ error แล้วคืน <code>{ ok: false, error }</code>?
+    </p>
+    <ul>
+      <li><code>createTodoItem</code> เป็นฟังก์ชันระดับล่าง: ถ้าได้ input ผิด (เช่น <code>"   "</code> หรือ <code>null</code>) การ <code>throw</code> ช่วยให้ fail เร็วและชัด</li>
+      <li><code>addTodo</code> เป็น boundary ที่ UI เรียกใช้: ผู้ใช้พิมพ์ช่องว่างแล้วกด Enter เป็นเรื่องปกติ ไม่ควรทำให้ GNOME Shell crash — การคืน <code>{ ok: false, error }</code> ทำให้ UI เอา <code>error</code> ไปแสดงเป็น inline feedback ได้เลย</li>
+    </ul>
+
+    <h2>5. ทดสอบความเข้าใจ (Predict &amp; Retrieve)</h2>
+    <div class="quiz-box" data-quiz>
+      <div class="quiz-header">
+        <strong>แบบฝึกหัดทบทวน (4 ข้อ)</strong>
+        <span class="quiz-score">คะแนน: 0 / 4</span>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="เพราะเราส่ง deps.idGenerator และ deps.now เข้าไปใน test ทำให้ได้ค่าคงที่โดยไม่ต้อง mock global">
+        <div class="quiz-prompt">1. ประโยชน์หลักของการรับพารามิเตอร์ <code>deps</code> ใน <code>createTodoItem</code> คืออะไร?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">ทำให้ฟังก์ชันทำงานเร็วขึ้นบนเครื่องสเปกต่ำ</button>
+          <button class="quiz-option">ช่วยให้สามารถ import St และ Clutter เข้ามาได้</button>
+          <button class="quiz-option">ทำให้ unit test ควบคุม id และเวลาได้คงที่</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="addTodo คืน store ใหม่เสมอ (immutable) ดังนั้น store เดิมยังคงมี items ว่างเหมือนเดิม">
+        <div class="quiz-prompt">2. ถ้า <code>s0 = createEmptyStore()</code> แล้วเรียก <code>addTodo(s0, 'Task A')</code> ค่า <code>s0.items.length</code> จะเป็นเท่าใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">0 เพราะ addTodo ไม่ได้แก้ไข store เดิม</button>
+          <button class="quiz-option">1 เพราะ addTodo เพิ่มรายการเข้าไปใน s0</button>
+          <button class="quiz-option">undefined เพราะ s0 ถูกแทนที่ด้วย store ใหม่</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="การคืน { ok: false, error } ช่วยให้ UI นำข้อความ error ไปแสดง inline feedback ได้โดยไม่ต้องเสี่ยงทำ GNOME Shell crash">
+        <div class="quiz-prompt">3. ทำไม <code>addTodo</code> จึงคืน <code>{ ok: false, error }</code> แทนการปล่อยให้ <code>throw</code> ทะลุไปถึง UI?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">GJS ไม่รองรับคำสั่ง try/catch ในไฟล์ UI</button>
+          <button class="quiz-option">ให้ UI แสดง feedback ได้ปลอดภัยโดยไม่ crash</button>
+          <button class="quiz-option">เพื่อลดขนาดของไฟล์ JSON ที่บันทึกลงดิสก์</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="Newest first: addTodo วาง item ใหม่ไว้หน้าสุด [item, ...store.items] ดังนั้น 'Second' จึงอยู่ที่ index 0">
+        <div class="quiz-prompt">4. เรียก <code>addTodo</code> เพิ่ม 'First' แล้วตามด้วย 'Second' — <code>store.items[0].title</code> คือค่าใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">'First' เพราะถูกสร้างขึ้นมาก่อนเป็นลำดับแรก</button>
+          <button class="quiz-option">เรียงตามตัวอักษร จึงได้ 'First' อยู่ที่ index 0</button>
+          <button class="quiz-option">'Second' เพราะแทรกงานใหม่ไว้หน้าสุดเสมอ</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <button class="quiz-reset" type="button">ทำแบบฝึกหัดใหม่</button>
+    </div>
+
+    <h2>6. Primary Sources &amp; ขั้นตอนถัดไป</h2>
+    <ul>
+      <li><strong>Architecture:</strong> <a href="https://www.destroyallsoftware.com/talks/boundaries" target="_blank" rel="noopener">Gary Bernhardt — "Boundaries" (Functional Core, Imperative Shell)</a></li>
+      <li><strong>TDD:</strong> <a href="https://martinfowler.com/bliki/test-driven-development.html" target="_blank" rel="noopener">Martin Fowler — Test-Driven Development</a></li>
+    </ul>
+
+    <div class="callout">
+      <strong>พร้อมไปต่อหรือยัง?</strong>
+      ลองทำ quiz ด้านบนให้ครบแล้วกลับมาบอกผลในแชทนะครับ ผมจะได้บันทึก Learning Record และอัปเดตระดับความรู้ใน <code>PROGRESS.md</code> ให้ — หรือถ้ามีข้อสงสัย ถามได้เลย!
+    </div>
+
+    <nav class="footer-nav">
+      <a href="0001-zero-dep-test-runner.html">← Lesson 1: Zero-Dep Test Runner</a>
+      <a href="../reference/0001-core-and-tdd-cheatsheet.html">เปิด Cheat Sheet →</a>
+    </nav>
+  </main>
+</body>
+</html>

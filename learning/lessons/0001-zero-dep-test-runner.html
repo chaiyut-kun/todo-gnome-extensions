@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0001: Zero-Dependency Test Runner ใน GJS ESM</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+  <script defer src="../assets/quiz.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Learning</strong>
+      <nav class="nav-links">
+        <a href="0001-zero-dep-test-runner.html">Lesson 1: Test Runner</a>
+        <a href="0002-pure-core-patterns.html">Lesson 2: Pure Core</a>
+        <a href="../reference/0001-core-and-tdd-cheatsheet.html">Cheat Sheet</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Lesson 0001 · Task 1 &amp; Task 2</div>
+    <h1>สร้าง Test Runner ขนาดเล็กเอง เพื่อรักษา Zero External Dependencies</h1>
+    <p class="lead">
+      ทำไมเราไม่ลง Jest หรือ Vitest แต่เลือกเขียน test runner ไม่กี่สิบบรรทัดด้วย GJS ESM เอง — และบทเรียนจาก bug จริงเรื่อง circular-import deadlock
+    </p>
+
+    <h2>1. ทำไมต้อง Zero-Dependency Test Runner?</h2>
+    <p>
+      GNOME Shell extension รันอยู่บน <strong>GJS (GNOME JavaScript)</strong> ไม่ใช่ Node.js ตามปกติการลง Jest/Vitest จะดึง <code>node_modules</code> เข้ามาหลายร้อย package และอาจซ่อนความต่างของ runtime (เช่น <code>gi://GLib</code> ไม่มีใน Node.js)
+    </p>
+    <p>
+      ตาม <a href="../../docs/adr/0001-gjs-only-zero-deps.md">ADR 0001</a> เราจึงรัน test ด้วย <code>gjs -m tests/runner.js</code> โดยตรง:
+    </p>
+    <ul>
+      <li><strong>Runtime เดียวกับของจริง:</strong> ทดสอบบน GJS 1.88.1 ที่ extension ใช้จริง</li>
+      <li><strong>Feedback ระดับมิลลิวินาที:</strong> ไม่ต้องรอ bundler หรือ compile</li>
+      <li><strong>Zero dependencies:</strong> โฟกัสที่ domain logic และควบคุมโค้ดได้ 100%</li>
+    </ul>
+
+    <h2>2. โครงสร้างของ Test Runner ขนาดเล็ก (3 ส่วนหลัก)</h2>
+    <p>ในไฟล์ <code>tests/harness.js</code> และ <code>tests/runner.js</code> ทั้งระบบมีแค่นี้:</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ส่วนประกอบ</th>
+          <th>หน้าที่</th>
+          <th>ตัวอย่างในโปรเจกต์</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. Registry</strong></td>
+          <td>เก็บรายการ test ที่ถูกลงทะเบียนไว้ใน array</td>
+          <td><code>test(name, fn)</code> ดันเข้า <code>tests[]</code></td>
+        </tr>
+        <tr>
+          <td><strong>2. Assertions</strong></td>
+          <td>ตรวจผลลัพธ์ ถ้าไม่ตรงให้ <code>throw new Error(...)</code></td>
+          <td><code>assertEqual</code> (ใช้ <code>Object.is</code>), <code>assertDeepEqual</code>, <code>assertThrows</code></td>
+        </tr>
+        <tr>
+          <td><strong>3. Executor</strong></td>
+          <td>วนรัน <code>tests[]</code> ทีละข้อ พิมพ์ PASS/FAIL และคืน exit code</td>
+          <td><code>runAll()</code> + <code>System.exit(failed &gt; 0 ? 1 : 0)</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <pre><code>// ตัวอย่างแนวคิดจาก tests/harness.js
+export function assertEqual(actual, expected, msg = '') {
+    if (!Object.is(actual, expected)) {
+        const prefix = msg ? `${msg}: ` : '';
+        throw new Error(`${prefix}Expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+    }
+}</code></pre>
+
+    <div class="callout callout-tip">
+      <strong>ทำไมใช้ <code>Object.is</code> แทน <code>===</code>?</strong>
+      <code>Object.is(NaN, NaN)</code> เป็น <code>true</code> และแยก <code>+0</code> กับ <code>-0</code> ได้แม่นยำกว่า <code>===</code> เหมาะกับการเขียน assertion ที่ตรงไปตรงมา
+    </div>
+
+    <h2>3. กรณีศึกษาจาก Task 2: GJS Circular-Import Deadlock</h2>
+    <p>
+      ตอนแรกใน Task 1 เราใส่ <code>test()</code>, <code>assertEqual()</code> และ <code>await main()</code> ไว้ใน <code>tests/runner.js</code> ไฟล์เดียว เมื่อเริ่ม Task 2 ไฟล์ <code>tests/todoModel.test.js</code> ต้อง <code>import { test } from './runner.js'</code> ขณะที่ <code>runner.js</code> ก็กำลัง <code>await import('./todoModel.test.js')</code> อยู่ที่ top-level — ผลคือ <strong>deadlock (ค้าง)</strong>
+    </p>
+
+    <div class="diagram">❌ แบบเดิม (Circular Import + Top-level await = Deadlock):
+   tests/runner.js  ──(await import)──▶  tests/todoModel.test.js
+          ▲                                        │
+          └──────────────(import { test })─────────┘
+
+✅ แบบใหม่ (DAG ไม่มีวงกลม — แยก harness.js ออกมา):
+   tests/runner.js  ──(await import)──▶  tests/todoModel.test.js
+          │                                        │
+          └──────────▶  tests/harness.js  ◀────────┘</div>
+
+    <div class="callout callout-warn">
+      <strong>บทเรียนสำคัญ:</strong>
+      ใน ES Modules (ESM) ไฟล์ที่เป็น <em>entrypoint</em> (มี top-level <code>await</code> เพื่อโหลดไฟล์อื่น) ไม่ควรถูกไฟล์ลูก <code>import</code> กลับไป ควรแยก shared utilities (<code>harness.js</code>) ออกมาเป็นใบไม้ของ dependency graph เสมอ
+    </div>
+
+    <h2>4. ทดสอบความเข้าใจ (Retrieval Practice)</h2>
+    <div class="quiz-box" data-quiz>
+      <div class="quiz-header">
+        <strong>แบบฝึกหัดทบทวน (3 ข้อ)</strong>
+        <span class="quiz-score">คะแนน: 0 / 3</span>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="เพราะ extension รันบน GJS (ที่มี gi://GLib) การรัน gjs -m โดยตรงจึงตรงกับ runtime จริงและไม่ต้องลง node_modules">
+        <div class="quiz-prompt">1. เหตุผลหลักที่เราเขียน test runner เองแทนการลง Jest คือข้อใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">Jest ไม่รองรับการเขียนฟังก์ชันแบบ async/await</button>
+          <button class="quiz-option">ต้องการรันบน GJS runtime จริงโดยไม่มี dependencies</button>
+          <button class="quiz-option">GJS ไม่สามารถอ่านไฟล์ JSON จากเครื่องได้</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="การแยก shared assertions ไปไว้ใน tests/harness.js ทำให้ dependency graph ไหลทางเดียว ไม่มีวงกลม">
+        <div class="quiz-prompt">2. เราแก้ปัญหา circular-import deadlock ใน GJS ด้วยวิธีใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เปลี่ยนจาก ES Modules กลับไปใช้ imports.gi แบบเก่า</button>
+          <button class="quiz-option">รวมโค้ด test ทั้งหมดไว้ในไฟล์ runner.js ไฟล์เดียว</button>
+          <button class="quiz-option">แยก test และ assertions ออกมาไว้ใน tests/harness.js</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="exit code 0 หมายถึงผ่านทั้งหมด ส่วน 1 หมายถึงมี test อย่างน้อย 1 ข้อที่ fail เพื่อให้ CI หรือ script ตรวจจับได้">
+        <div class="quiz-prompt">3. ใน tests/runner.js เมื่อรันทุก test ผ่านหมด ควรคืน exit code ใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">System.exit(0) เพื่อบอกว่าชุดทดสอบผ่านทั้งหมด</button>
+          <button class="quiz-option">System.exit(1) เพื่อบอกว่าชุดทดสอบผ่านทั้งหมด</button>
+          <button class="quiz-option">ไม่จำเป็นต้องคืน exit code เพราะพิมพ์ข้อความแล้ว</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <button class="quiz-reset" type="button">ทำแบบฝึกหัดใหม่</button>
+    </div>
+
+    <h2>5. Primary Sources &amp; ขั้นตอนถัดไป</h2>
+    <ul>
+      <li><strong>Primary Source:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Modules" target="_blank" rel="noopener">MDN Web Docs — JavaScript Modules</a> (อธิบายกลไก Construction, Instantiation, Evaluation และ circular dependency ของ ESM)</li>
+      <li><strong>GJS Official Guide:</strong> <a href="https://gjs.guide/guides/gjs/esmodules.html" target="_blank" rel="noopener">GJS Guide — ES Modules</a></li>
+    </ul>
+
+    <div class="callout">
+      <strong>มีคำถามหรืออยากเจาะลึกจุดไหน?</strong>
+      พิมพ์ถาม agent ในแชทได้ตลอดเลยนะครับ เช่น "ทำไม <code>Object.is</code> ถึงดีกว่า <code>===</code> ในบางเคส?" หรือ "อธิบาย <code>import.meta.url</code> ใน <code>runner.js</code> หน่อย"
+    </div>
+
+    <nav class="footer-nav">
+      <span></span>
+      <a href="0002-pure-core-patterns.html">บทเรียนถัดไป: Lesson 2 — Pure Core Patterns →</a>
+    </nav>
+  </main>
+</body>
+</html>

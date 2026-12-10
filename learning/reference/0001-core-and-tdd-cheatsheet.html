@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cheat Sheet 0001: GJS ESM, Test Runner &amp; Pure Core</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Reference</strong>
+      <nav class="nav-links">
+        <a href="../lessons/0001-zero-dep-test-runner.html">Lesson 1: Test Runner</a>
+        <a href="../lessons/0002-pure-core-patterns.html">Lesson 2: Pure Core</a>
+        <a href="0001-core-and-tdd-cheatsheet.html">Cheat Sheet</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Reference 0001 · Quick Cheat Sheet</div>
+    <h1>GJS ESM, Zero-Dep Test Runner &amp; Pure Core</h1>
+    <p class="lead">สรุปสั้นสำหรับเปิดดูระหว่างเขียนโค้ดหรือทำ Code Review (สั่งพิมพ์เป็น PDF ได้สะอาด)</p>
+
+    <h2>1. GJS ESM (GNOME 50+) vs Legacy</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>หัวข้อ</th>
+          <th>GNOME 50+ (ESM — ใช้ในโปรเจกต์นี้)</th>
+          <th>Legacy (ห้ามใช้)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Import library</td>
+          <td><code>import GLib from 'gi://GLib';</code></td>
+          <td><code>const GLib = imports.gi.GLib;</code></td>
+        </tr>
+        <tr>
+          <td>Extension entry</td>
+          <td><code>export default class extends Extension</code></td>
+          <td><code>function init() {}</code></td>
+        </tr>
+        <tr>
+          <td>รัน test</td>
+          <td><code>gjs -m tests/runner.js</code></td>
+          <td>—</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. โครงสร้าง Test 3 ไฟล์ (กัน Circular Import)</h2>
+    <ul>
+      <li><code>tests/runner.js</code> — Entrypoint: <code>await import(...)</code> โหลด suites แล้วเรียก <code>runAll()</code> + <code>System.exit(0|1)</code></li>
+      <li><code>tests/harness.js</code> — ใบไม้ของกราฟ: <code>test</code>, <code>assertEqual</code> (<code>Object.is</code>), <code>assertDeepEqual</code>, <code>assertThrows</code>, <code>runAll</code></li>
+      <li><code>tests/*.test.js</code> — ไฟล์ test: import จาก <code>./harness.js</code> และ <code>../extension/core/...</code> เท่านั้น</li>
+    </ul>
+
+    <h2>3. วงจร TDD (Red → Green → Refactor)</h2>
+    <ol>
+      <li><strong>Red:</strong> เขียน test ที่ fail ก่อน แล้วรัน <code>gjs -m tests/runner.js</code> ให้เห็นว่า fail จริง</li>
+      <li><strong>Green:</strong> เขียนโค้ดขั้นต่ำใน <code>extension/core/</code> ให้ test ผ่าน</li>
+      <li><strong>Refactor:</strong> จัดโค้ดให้สะอาด ลดการซ้ำซ้อน แล้วรัน test ซ้ำก่อน commit</li>
+    </ol>
+
+    <h2>4. 4 กฎทองของ Pure Core (<code>todoModel.js</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Pattern</th>
+          <th>สิ่งที่ทำ</th>
+          <th>ประโยชน์</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>No UI Imports</strong></td>
+          <td>ห้าม import <code>St</code>, <code>Clutter</code>, <code>Main</code></td>
+          <td>รันเทสแบบ headless ด้วย <code>gjs -m</code> ได้ทันที</td>
+        </tr>
+        <tr>
+          <td><strong>DI (<code>deps</code>)</strong></td>
+          <td>รับ <code>idGenerator</code>, <code>now</code> ผ่าน <code>deps</code></td>
+          <td>เทสได้ค่าคงที่โดยไม่ต้อง mock global</td>
+        </tr>
+        <tr>
+          <td><strong>Immutability</strong></td>
+          <td>คืน <code>{ ...store, items: [item, ...store.items] }</code></td>
+          <td>ไม่แก้ state เดิม รองรับ Undo ในอนาคต</td>
+        </tr>
+        <tr>
+          <td><strong>Result Pattern</strong></td>
+          <td>คืน <code>{ ok: true, store, item } | { ok: false, error }</code></td>
+          <td>UI แสดง error ได้ปลอดภัยโดยไม่ crash</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <nav class="footer-nav">
+      <a href="../lessons/0001-zero-dep-test-runner.html">← Lesson 1: Test Runner</a>
+      <a href="../lessons/0002-pure-core-patterns.html">Lesson 2: Pure Core →</a>
+    </nav>
+  </main>
+</body>
+</html>
