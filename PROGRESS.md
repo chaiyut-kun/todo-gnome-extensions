@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** 001-panel-indicator-create-list
 - **Branch:** 001-panel-indicator-create-list
-- **Step:** Gate 1 (approve spec) เสร็จ → ถัดไป: `/teach` (GNOME Shell extension / GJS ESM) + UI Prototype ก่อน `/speckit-plan`
-- **Task:** —
+- **Step:** `implement` — จบ Task 2 (todoModel) → ถัดไป: Task 3 `[AI]` (`storage.js`)
+- **Task:** Task 1 ✅ → Task 2 ✅ → ถัดไป Task 3 `[AI]`
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -19,7 +19,7 @@
 
 | Slice | specify | clarify | checklist | Gate1 | plan | impl-plan | analyze | Gate2 | implement | converge | Gate3/PR | merged |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
 | 002-edit-delete-undo | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -47,3 +47,9 @@
 - 2026-12-10 — จบ /speckit-clarify สำหรับ 001-panel-indicator-create-list (status 3 กลุ่ม, priority 3 ระดับ, ซ่อนกลุ่มว่าง, newest first, icon-only indicator)
 - 2026-12-10 — จบ /speckit-checklist สำหรับ 001-panel-indicator-create-list (สร้าง checklists/spec-review.md 24 ข้อ รอ review ก่อน Gate 1)
 - 2026-12-10 — ผ่าน Gate 1 (approve spec) สำหรับ 001-panel-indicator-create-list
+- 2026-12-10 — จบ UI Prototype สำหรับ 001-panel-indicator-create-list (เลือก Variant C: Overview + Footer Dock, 449×508px, indicator ข้าง Wi-Fi; ดู specs/001-panel-indicator-create-list/ui-prototype.html)
+- 2026-12-10 — จบ /speckit-plan สำหรับ 001-panel-indicator-create-list (สร้าง plan.md, research.md, data-model.md, contracts/, quickstart.md; ยึด UI Variant C)
+- 2026-12-10 — จบ writing-plans สำหรับ 001-panel-indicator-create-list (สร้าง impl-plan.md 5 tasks: Task 2 [ME], Tasks 1,3,4,5 [AI])
+- 2026-12-10 — จบ /speckit-analyze สำหรับ 001-panel-indicator-create-list และแก้ impl-plan.md ตามผลวิเคราะห์ (E1, B1, C1–C3, E2, F1–F3) รอ Gate 2
+- 2026-12-10 — ผ่าน Gate 2 (approve impl-plan) และจบ Task 1 [AI]: สร้าง tests/runner.js (0 passed, 0 failed)
+- 2026-12-10 — จบ Task 2 [AI] (เปลี่ยน tag จาก [ME] ตาม decision ของ user): TDD red→green, `extension/core/todoModel.js` + `tests/todoModel.test.js` (12 passed); แก้ bug Task 1: gjs deadlock เมื่อ suite import กลับ entrypoint → แยก `tests/harness.js` และ fallback error message เมื่อ `err.stack` ว่าง

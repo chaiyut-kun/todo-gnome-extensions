@@ -1,0 +1,1682 @@
+<!doctype html>
+<!--
+  ============================================================================
+  THROWAWAY UI PROTOTYPE — Slice 001 (panel-indicator-create-list)
+  ============================================================================
+  What this is
+    A single-file, zero-dependency, in-memory mock of the To-Do GNOME Shell
+    extension for Fedora 44 / GNOME Shell 50. It exists ONLY to compare three
+    structurally different popover layouts before writing plan.md. It is NOT
+    production code and must not be ported directly into the extension.
+  What it demonstrates (Slice 001 spec)
+    - 32px GNOME dark top bar, mock Activities + clock + tray, icon-only
+      To-Do indicator on the right (deliberately NO numeric badge).
+    - Popover starts OPEN. Click the indicator, click outside, or press
+      Escape to close it.
+    - Status groups in fixed order: To Do -> In Progress -> Done. Empty
+      groups are hidden; a full empty state with a CTA is shown when all
+      groups are empty.
+    - Create flow from the "New" button or `n` (only when not typing).
+      Enter confirms, whitespace-only titles are rejected with inline
+      feedback, Escape cancels the composer WITHOUT closing the menu.
+      New cards are inserted at the top of To Do (newest first).
+    - `priority` lives on every item (default `medium`) but is intentionally
+      NOT rendered on cards in Slice 001.
+    - Scrollable list under a ~508px popover cap, graceful long-title
+      wrapping/clamping, and a non-destructive "corrupt storage" banner.
+  Three variants (switch with the floating bar below or ?variant=A|B|C)
+    A — Adwaita Native List        (449px, flat list, inline composer)
+    B — Elevated Cards + Rail      (475px, elevated cards, pinned capture bar)
+    C — Overview + Footer Dock     (449px, count strip, footer dock)
+  Prototype controls (floating bar, deliberately NOT part of the GNOME mock)
+    - Left / Right arrows or the ← / → keys cycle variants.
+    - Presets: Populated, Empty, Overflow, Corrupt File.
+    - Clicks on the floating bar do not close the popover, so states can be
+      compared without reopening the menu each time.
+  Keyboard
+    n          open the create composer (menu must be open, not typing)
+    Enter      confirm creation (inside the composer)
+    Escape     cancel creation, or close the menu when not editing
+    ← / →      cycle variants (ignored while typing in an input)
+  Notes
+    - All data is in-memory. Nothing is written to localStorage or disk.
+    - The "Corrupt File" preset only simulates the safe warning UI; no file
+      is read, overwritten, or deleted.
+    - `window.__slice001Prototype` exposes state for quick console checks.
+  ============================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slice 001 UI Prototype — To-Do Panel Indicator</title>
+<style>
+/* ==========================================================================
+   1. Design tokens
+   ========================================================================== */
+:root {
+  --st-todo: #62a0ea;
+  --st-doing: #f5c211;
+  --st-done: #57e389;
+  --popover-bg: #26262a;
+  --text: #f2f1ee;
+  --text-dim: #b6b4ae;
+  --text-faint: #8e8c86;
+  --hairline: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.11);
+  --accent: #3584e4;
+  --accent-hover: #4a92e8;
+  --accent-soft: rgba(98, 160, 234, 0.18);
+  --danger: #ff7b72;
+  --warning: #f8e45c;
+  --font: "Cantarell", "Adwaita Sans", system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+/* ==========================================================================
+   2. Base
+   ========================================================================== */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: 13px;
+  color: var(--text);
+  background: #0b1418;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+svg { display: block; }
+button:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid rgba(98, 160, 234, 0.8);
+  outline-offset: 2px;
+}
+::selection { background: rgba(53, 132, 228, 0.45); }
+kbd {
+  display: inline-block;
+  min-width: 16px;
+  padding: 0 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbc9c3;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: center;
+}
+/* ==========================================================================
+   3. Desktop wallpaper (mock)
+   ========================================================================== */
+.desktop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 620px at 14% 4%, rgba(31, 111, 120, 0.55), transparent 62%),
+    radial-gradient(820px 560px at 84% 12%, rgba(74, 48, 110, 0.48), transparent 66%),
+    radial-gradient(1100px 720px at 52% 112%, rgba(18, 75, 86, 0.52), transparent 62%),
+    linear-gradient(158deg, #0a1519 0%, #0d1b21 42%, #090f14 100%);
+}
+.desktop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(120% 85% at 50% 118%, rgba(0, 0, 0, 0.38), transparent 62%);
+}
+/* ==========================================================================
+   4. GNOME Shell top bar
+   ========================================================================== */
+.top-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 6px;
+  color: #e9e8e3;
+  font-size: 12.5px;
+  user-select: none;
+  background: rgba(9, 10, 12, 0.74);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+.tb-left,
+.tb-right {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tb-right { justify-content: flex-end; gap: 2px; }
+.tb-center {
+  flex: 0 0 auto;
+  font-weight: 600;
+  letter-spacing: 0.012em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.tb-activities {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: background 0.12s ease;
+}
+.tb-activities:hover { background: rgba(255, 255, 255, 0.1); }
+.tb-tray {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  color: #ecebe6;
+}
+.tb-tray svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.85;
+}
+.tb-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.tb-indicator {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #f2f1ee;
+  transition: background 0.12s ease;
+}
+.tb-indicator svg { width: 16px; height: 16px; }
+.tb-indicator:hover { background: rgba(255, 255, 255, 0.1); }
+.tb-indicator.is-active { background: rgba(255, 255, 255, 0.17); }
+/* ==========================================================================
+   5. Popover shell
+   ========================================================================== */
+.popover {
+  position: fixed;
+  top: 38px;
+  right: 6px;
+  z-index: 80;
+  width: 449px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: 76% 0;
+  transition:
+    opacity 0.15s ease,
+    transform 0.17s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.popover[data-variant="B"] { width: 475px; }
+.popover[data-variant="C"] { width: 449px; }
+.popover.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+/* Small GNOME-style arrow pointing at the panel indicator */
+.popover-arrow {
+  position: absolute;
+  top: -5.6px;
+  right: 100px;
+  z-index: 2;
+  width: 11px;
+  height: 11px;
+  background: #2a2a2e;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-radius: 2px 0 0 0;
+  transform: rotate(45deg);
+}
+.popover-inner {
+  display: flex;
+  flex-direction: column;
+  max-height: min(508px, calc(100vh - 108px));
+  overflow: hidden;
+  background: linear-gradient(180deg, #2a2a2e 0%, #26262a 55%, #242427 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.58),
+    0 4px 14px rgba(0, 0, 0, 0.36);
+}
+/* Shared scroll regions */
+.a-scroll,
+.b-scroll,
+.c-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.a-scroll::-webkit-scrollbar,
+.b-scroll::-webkit-scrollbar,
+.c-scroll::-webkit-scrollbar { width: 8px; }
+.a-scroll::-webkit-scrollbar-thumb,
+.b-scroll::-webkit-scrollbar-thumb,
+.c-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background-clip: padding-box;
+}
+.a-scroll::-webkit-scrollbar-track,
+.b-scroll::-webkit-scrollbar-track,
+.c-scroll::-webkit-scrollbar-track { background: transparent; }
+/* Shared typography */
+.menu-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.menu-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+}
+/* ==========================================================================
+   6. Variant A — Adwaita Native List
+   ========================================================================== */
+.a-header { padding: 12px 14px 8px; }
+.new-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.12s ease;
+}
+.new-pill svg { width: 12px; height: 12px; opacity: 0.9; }
+.new-pill:hover { background: rgba(255, 255, 255, 0.15); }
+.a-group { padding-bottom: 4px; }
+.a-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 5px;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+}
+.a-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #7e7c76;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.a-rows { display: flex; flex-direction: column; }
+.a-row {
+  padding: 9px 16px;
+  border-top: 1px solid var(--hairline);
+  color: #eae9e5;
+  font-size: 13.5px;
+  line-height: 1.35;
+  transition: background 0.1s ease;
+}
+.a-row:hover { background: rgba(255, 255, 255, 0.04); }
+.a-row:first-child { border-top: 0; }
+.a-row-title,
+.c-row-title,
+.b-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+}
+.a-row-title { -webkit-line-clamp: 2; }
+.c-row-title { -webkit-line-clamp: 2; }
+.b-card-title { -webkit-line-clamp: 3; }
+/* ==========================================================================
+   7. Variant B — Elevated Cards + Status Rail
+   ========================================================================== */
+.b-header { padding: 12px 16px 10px; }
+.b-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.b-sub {
+  color: var(--text-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.b-scroll { padding: 0 12px 8px; }
+.b-group { padding-bottom: 2px; }
+.b-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 4px 4px;
+  color: #c4c2bc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+}
+.b-group-head .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sc);
+}
+.b-group-head .count {
+  margin-left: auto;
+  color: #7f7d77;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.b-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-height: 52px;
+  margin: 6px 0;
+  padding: 12px 14px 12px 17px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #333338 0%, #2d2d31 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #f0efec;
+}
+/* Slim status accent rail on the left edge */
+.b-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--sc);
+}
+.b-card-title { flex: 1 1 auto; min-width: 0; }
+.b-capture {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border-top: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.12);
+}
+.capture-open {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+  color: #a5a39d;
+  font-size: 12.5px;
+  text-align: left;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.capture-open:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #d6d4cf;
+}
+.capture-open svg { width: 14px; height: 14px; color: var(--st-todo); }
+.capture-open span { flex: 1 1 auto; }
+.capture-kbd {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  color: #85837d;
+  font-size: 10px;
+  line-height: 1.5;
+}
+/* ==========================================================================
+   8. Variant C — Overview Bar + Footer Dock
+   ========================================================================== */
+.c-top {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 14px 8px;
+}
+.c-total {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 500;
+}
+.c-summary {
+  display: flex;
+  flex: 0 0 auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.045);
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(255, 255, 255, 0.025);
+}
+.c-stat {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 8px 12px 9px;
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+}
+.c-stat:first-child { border-left: 0; }
+.c-num {
+  color: var(--sc);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.c-lbl {
+  overflow: hidden;
+  color: #908e88;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.c-stat.is-zero .c-num { color: #6a6863; }
+.c-scroll { padding: 0 6px 4px; }
+.c-group { padding-bottom: 3px; }
+.c-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 8px 4px;
+  color: #8a8882;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.c-group-head .line {
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.c-group-count {
+  color: #6f6d68;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.c-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 2px 0;
+  padding: 7px 8px;
+  border-radius: 8px;
+  color: #e9e8e4;
+  font-size: 13px;
+  line-height: 1.4;
+  transition: background 0.1s ease;
+}
+.c-row:hover { background: rgba(255, 255, 255, 0.045); }
+.c-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--sc);
+}
+.c-row-title { flex: 1 1 auto; min-width: 0; }
+.c-composer-wrap {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border-top: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.14);
+}
+.c-footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-top: 1px solid var(--hairline);
+  background: rgba(0, 0, 0, 0.18);
+}
+.c-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--st-todo);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.12s ease;
+}
+.c-new svg { width: 13px; height: 13px; }
+.c-new:hover { background: rgba(98, 160, 234, 0.12); }
+.c-hints {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #777570;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.c-hints .sep { color: #5c5a56; }
+/* ==========================================================================
+   9. Composer (shared across variants)
+   ========================================================================== */
+.composer {
+  padding: 8px 10px 6px;
+  background: #1c1c1f;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.a-rows .composer { margin: 2px 12px 8px; }
+.b-capture .composer { margin: 0; }
+.composer:focus-within {
+  border-color: rgba(98, 160, 234, 0.55);
+  box-shadow: 0 0 0 2px rgba(53, 132, 228, 0.16);
+}
+.composer.has-error {
+  border-color: rgba(255, 123, 114, 0.55);
+  box-shadow: 0 0 0 2px rgba(255, 123, 114, 0.12);
+}
+.composer-input {
+  width: 100%;
+  padding: 5px 3px;
+  border: 0;
+  border-radius: 5px;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.composer-input::placeholder { color: #797770; }
+.composer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+.composer-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: #777570;
+  font-size: 10px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composer-hint.is-error { color: var(--danger); }
+.composer-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+.btn-text,
+.btn-accent {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.btn-text {
+  border: 0;
+  background: none;
+  color: #a5a39d;
+}
+.btn-text:hover { background: rgba(255, 255, 255, 0.07); color: #dedcd7; }
+.btn-accent {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+.btn-accent:hover { background: var(--accent-hover); }
+/* C composer is a little more compact */
+.c-composer-wrap .composer { padding: 7px 9px 5px; }
+/* ==========================================================================
+   10. Corrupt-storage banner
+   ========================================================================== */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 10px 12px 6px;
+  padding: 9px 9px 9px 10px;
+  border: 1px solid rgba(248, 228, 92, 0.24);
+  border-radius: 9px;
+  background: rgba(248, 228, 92, 0.075);
+  color: #d6d0a8;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.banner-icon {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--warning);
+}
+.banner-icon svg { width: 14px; height: 14px; }
+.banner-text { flex: 1 1 auto; min-width: 0; }
+.banner-text strong {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--warning);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.banner-text span { display: block; color: #bfb995; }
+.banner-dismiss {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #b6ae82;
+}
+.banner-dismiss:hover { background: rgba(248, 228, 92, 0.14); color: #f2e7a9; }
+.banner-dismiss svg { width: 11px; height: 11px; }
+/* ==========================================================================
+   11. Empty state
+   ========================================================================== */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 34px 26px 36px;
+  text-align: center;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.055);
+  color: #a09e98;
+}
+.empty-icon svg { width: 21px; height: 21px; }
+.empty-state h3 {
+  margin: 0 0 3px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.empty-state p {
+  max-width: 232px;
+  margin: 0 0 12px;
+  color: #a5a39d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.empty-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.12s ease;
+}
+.empty-cta svg { width: 12px; height: 12px; }
+.empty-cta:hover { background: var(--accent-hover); }
+/* ==========================================================================
+   12. New-item flash feedback
+   ========================================================================== */
+@keyframes flash-row {
+  0% { background: rgba(98, 160, 234, 0.24); }
+  100% { background: transparent; }
+}
+@keyframes flash-card {
+  0% { box-shadow: 0 0 0 2px rgba(98, 160, 234, 0.55), 0 1px 2px rgba(0, 0, 0, 0.25); }
+  100% { box-shadow: 0 0 0 2px rgba(98, 160, 234, 0), 0 1px 2px rgba(0, 0, 0, 0.25); }
+}
+.a-row.is-new,
+.c-row.is-new { animation: flash-row 1.4s ease-out; }
+.b-card.is-new { animation: flash-card 1.4s ease-out; }
+/* ==========================================================================
+   13. Desktop hint (mock desktop, not part of the popover)
+   ========================================================================== */
+.desktop-hint {
+  position: fixed;
+  top: 48px;
+  left: 18px;
+  z-index: 10;
+  max-width: 270px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  background: rgba(4, 9, 12, 0.22);
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 11px;
+  line-height: 1.55;
+  user-select: none;
+  backdrop-filter: blur(6px);
+}
+.desktop-hint strong {
+  display: block;
+  margin-bottom: 2px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.desktop-hint kbd {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.58);
+}
+/* ==========================================================================
+   14. Floating prototype switcher (deliberately outside the GNOME mock)
+   ========================================================================== */
+.proto-bar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(20, 20, 25, 0.94);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+  transform: translateX(-50%);
+  backdrop-filter: blur(22px) saturate(130%);
+}
+.proto-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(90deg, transparent, rgba(98, 160, 234, 0.7), transparent);
+}
+.proto-tag {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 2px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: #2b2b31;
+  color: #aaa8b2;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.variant-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.proto-arrow {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #e9e8e4;
+  transition: background 0.12s ease;
+}
+.proto-arrow svg { width: 14px; height: 14px; }
+.proto-arrow:hover { background: rgba(255, 255, 255, 0.13); }
+.variant-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 216px;
+  padding: 0 2px;
+  text-align: center;
+}
+.variant-label strong {
+  overflow: hidden;
+  color: #f1f0ec;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.variant-label small {
+  color: #8b8983;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.proto-sep {
+  width: 1px;
+  height: 28px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.presets-label {
+  margin-right: 1px;
+  color: #83818b;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.preset-btn {
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #cfcdc8;
+  font-size: 11px;
+  font-weight: 600;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.preset-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.preset-btn[aria-pressed="true"] {
+  border-color: rgba(98, 160, 234, 0.5);
+  background: var(--accent-soft);
+  color: #a8cbff;
+}
+/* ==========================================================================
+   15. Small-screen adjustments
+   ========================================================================== */
+@media (max-width: 760px) {
+  .desktop-hint { display: none; }
+  .proto-sep { display: none; }
+  .variant-label { min-width: 170px; }
+}
+@media (max-width: 560px) {
+  .variant-label { min-width: 130px; }
+  .presets-label { display: none; }
+  .proto-bar { gap: 6px; }
+}
+@media (max-width: 500px) {
+  .popover[data-variant] { width: calc(100vw - 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="desktop">
+  <!-- ------------------------------------------------------------------
+       GNOME Shell 50 top bar
+       ------------------------------------------------------------------ -->
+  <header class="top-bar">
+    <div class="tb-left">
+      <button class="tb-activities" type="button">Activities</button>
+    </div>
+    <div class="tb-center">
+      <span id="clock">Thu Dec 10 13:42</span>
+    </div>
+    <div class="tb-right">
+      <!-- Icon-only To-Do indicator: no numeric badge in Slice 001 -->
+      <button
+        class="tb-indicator is-active"
+        id="indicator"
+        type="button"
+        aria-label="To-Do"
+        aria-haspopup="dialog"
+        aria-expanded="true"
+        aria-controls="menu"
+        title="To-Do"
+      >
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2.5 4.5l1.6 1.6 2.4-2.6"/>
+          <path d="M2.5 11.5l1.6 1.6 2.4-2.6"/>
+          <path d="M9 5.5h4.5"/>
+          <path d="M9 12h4.5"/>
+        </svg>
+      </button>
+      <span class="tb-sep" aria-hidden="true"></span>
+      <div class="tb-tray" aria-hidden="true">
+        <!-- Wi-Fi -->
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round">
+          <path d="M2.2 6.3a9.2 9.2 0 0 1 11.6 0"/>
+          <path d="M4.3 8.9a6.2 6.2 0 0 1 7.4 0"/>
+          <path d="M6.4 11.4a3 3 0 0 1 3.2 0"/>
+          <circle cx="8" cy="13.3" r="0.9" fill="currentColor" stroke="none"/>
+        </svg>
+        <!-- Volume -->
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+          <path d="M3 6.2h2.2L8.3 3.6v8.8L5.2 9.8H3Z"/>
+          <path d="M10.4 5.9a3.1 3.1 0 0 1 0 4.2" stroke-linecap="round"/>
+        </svg>
+        <!-- Battery -->
+        <svg viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.3">
+          <rect x="1.5" y="5" width="12.5" height="6" rx="1.6"/>
+          <path d="M15.2 6.8v2.4" stroke-linecap="round"/>
+          <rect x="3" y="6.6" width="7.4" height="2.8" rx="0.6" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+    </div>
+  </header>
+  <!-- ------------------------------------------------------------------
+       Popover shell. Only #menuInner is re-rendered.
+       ------------------------------------------------------------------ -->
+  <div
+    class="popover is-open"
+    id="menu"
+    role="dialog"
+    aria-label="To-Do"
+    aria-hidden="false"
+    data-variant="A"
+    tabindex="-1"
+  >
+    <div class="popover-arrow" aria-hidden="true"></div>
+    <div class="popover-inner" id="menuInner"></div>
+  </div>
+  <aside class="desktop-hint">
+    <strong>Slice 001 UI prototype</strong>
+    Click the To-Do icon to toggle · <kbd>n</kbd> new · <kbd>Esc</kbd> close
+  </aside>
+</div>
+<!-- --------------------------------------------------------------------
+     Floating prototype switcher — clearly separate from the GNOME mock
+     -------------------------------------------------------------------- -->
+<div class="proto-bar" id="protoBar" role="region" aria-label="Prototype controls">
+  <span class="proto-tag">Throwaway UI prototype · Slice 001</span>
+  <div class="variant-nav">
+    <button class="proto-arrow" type="button" data-action="prev-variant" aria-label="Previous variant" title="Previous variant (←)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 3.5 5.5 8l4.5 4.5"/>
+      </svg>
+    </button>
+    <div class="variant-label">
+      <strong id="variantLabel">A — Adwaita Native List</strong>
+      <small>← / → switch variant</small>
+    </div>
+    <button class="proto-arrow" type="button" data-action="next-variant" aria-label="Next variant" title="Next variant (→)">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 3.5 10.5 8 6 12.5"/>
+      </svg>
+    </button>
+  </div>
+  <div class="proto-sep" aria-hidden="true"></div>
+  <div class="presets">
+    <span class="presets-label">State</span>
+    <button class="preset-btn" type="button" data-preset="populated" aria-pressed="true">Populated</button>
+    <button class="preset-btn" type="button" data-preset="empty" aria-pressed="false">Empty</button>
+    <button class="preset-btn" type="button" data-preset="overflow" aria-pressed="false">Overflow</button>
+    <button class="preset-btn" type="button" data-preset="corrupt" aria-pressed="false">Corrupt File</button>
+  </div>
+</div>
+<script>
+/* ==========================================================================
+   Throwaway prototype logic
+   --------------------------------------------------------------------------
+   Everything below is in-memory demo code. There is no storage access, no
+   persistence, and no connection to the real extension. The goal is to show
+   the Slice 001 states and interactions in three different layouts.
+   ========================================================================== */
+(() => {
+  "use strict";
+  /* ---------------------------------------------------------------
+     Small inline icon set (zero dependencies)
+     --------------------------------------------------------------- */
+  const ICON = {
+    plus: `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>`,
+    warning: `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 2.3 14.2 13H1.8L8 2.3Z"/><path d="M8 5.9v3.1" stroke-linecap="round"/><circle cx="8" cy="11.2" r="0.85" fill="currentColor" stroke="none"/></svg>`,
+    x: `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
+    listCheck: `<svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5 4.1 6.1l2.7-2.9"/><path d="M2.5 11.5 4.1 13.1l2.7-2.9"/><path d="M9.4 5.4h4M9.4 12h4"/></svg>`
+  };
+  /* ---------------------------------------------------------------
+     Status definitions — fixed display order per spec
+     --------------------------------------------------------------- */
+  const STATUS = [
+    { key: "todo", label: "To Do", color: "var(--st-todo)" },
+    { key: "doing", label: "In Progress", color: "var(--st-doing)" },
+    { key: "done", label: "Done", color: "var(--st-done)" }
+  ];
+  const VARIANTS = {
+    A: "Adwaita Native List",
+    B: "Elevated Cards + Status Rail",
+    C: "Overview Bar + Footer Dock"
+  };
+  const VARIANT_ORDER = ["A", "B", "C"];
+  /* ---------------------------------------------------------------
+     Demo data — priorities are stored but never rendered (Slice 001)
+     --------------------------------------------------------------- */
+  let seq = 0;
+  function makeItem(title, status, priority = "medium") {
+    return {
+      id: `t${++seq}`,
+      title,
+      status,            // "todo" | "doing" | "done"
+      priority,          // "low" | "medium" | "high" — stored, NOT displayed
+      createdAt: Date.now() + seq
+    };
+  }
+  const PRESETS = {
+    populated: [
+      makeItem("Review the Slice 001 spec with the team", "todo", "medium"),
+      makeItem("Buy oat milk and coffee beans", "todo", "low"),
+      makeItem("Name the panel indicator icon file", "todo", "high"),
+      makeItem("Fix the panel indicator hover state", "doing", "high"),
+      makeItem("Write storage tests (TDD)", "doing", "medium"),
+      makeItem("Set up the project repo", "done", "low"),
+      makeItem("Approve Gate 1 spec", "done", "medium")
+    ],
+    overflow: [
+      makeItem("Plan the migration of the entire design system, including color tokens, typography scale, spacing, and a full accessibility audit with keyboard navigation checks for every panel and popover state", "todo", "high"),
+      makeItem("Supercalifragilisticexpialidocious_TODO_ENTRY_WITH_AN_EXTREMELY_LONG_UNBROKEN_IDENTIFIER_0123456789", "todo", "medium"),
+      makeItem("Review <draft> & \"notes\" for O'Reilly — escaping test", "todo", "low"),
+      makeItem("Pay the electricity bill", "todo", "high"),
+      makeItem("Book a dentist appointment for next week", "todo", "low"),
+      makeItem("Draft the weekly update for Friday", "todo", "medium"),
+      makeItem("Refill the cat food order", "todo", "low"),
+      makeItem("Write the GNOME Shell extension lifecycle notes", "doing", "medium"),
+      makeItem("Test menu opening under 100 ms on the low-spec laptop with a very long menu title that should wrap onto a second line instead of clipping", "doing", "high"),
+      makeItem("Refactor the storage writer to use atomic rename", "doing", "medium"),
+      makeItem("Check panel icon alignment on HiDPI displays", "doing", "low"),
+      makeItem("Sketch the status group headers", "doing", "medium"),
+      makeItem("Approve the spec at Gate 1", "done", "medium"),
+      makeItem("Install Fedora 44 on the test machine", "done", "low"),
+      makeItem("Clean up the prototype folder before planning", "done", "low")
+    ]
+  };
+  /* ---------------------------------------------------------------
+     State
+     --------------------------------------------------------------- */
+  function readVariant() {
+    const raw = (new URLSearchParams(location.search).get("variant") || "A").toUpperCase();
+    return VARIANT_ORDER.includes(raw) ? raw : "A";
+  }
+  const state = {
+    variant: readVariant(),
+    open: true,             // starts open for easy inspection
+    creating: false,
+    draft: "",
+    error: false,
+    corrupt: false,
+    items: PRESETS.populated.map((item) => ({ ...item })),
+    preset: "populated",    // highlighted preset, null after manual changes
+    flashId: null           // item to flash after creation
+  };
+  /* ---------------------------------------------------------------
+     DOM references
+     --------------------------------------------------------------- */
+  const menu = document.getElementById("menu");
+  const menuInner = document.getElementById("menuInner");
+  const indicator = document.getElementById("indicator");
+  const variantLabel = document.getElementById("variantLabel");
+  /* ---------------------------------------------------------------
+     Helpers
+     --------------------------------------------------------------- */
+  const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+  function esc(value) {
+    return String(value).replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
+  }
+  function groupsWithItems() {
+    return STATUS
+      .map((status) => ({
+        ...status,
+        items: state.items.filter((item) => item.status === status.key)
+      }))
+      .filter((group) => group.items.length > 0);
+  }
+  function taskWord(count) {
+    return count === 1 ? "task" : "tasks";
+  }
+  function composerHTML() {
+    return `
+      <div class="composer ${state.error ? "has-error" : ""}" data-composer>
+        <input
+          class="composer-input"
+          type="text"
+          maxlength="300"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="New task title…"
+          aria-label="New task title"
+          aria-invalid="${state.error}"
+          value="${esc(state.draft)}"
+        >
+        <div class="composer-foot">
+          <span class="composer-hint ${state.error ? "is-error" : ""}" role="status" aria-live="polite">${
+            state.error ? "Title can’t be empty" : "Enter to add · Esc to cancel"
+          }</span>
+          <div class="composer-actions">
+            <button class="btn-text" type="button" data-action="create-cancel">Cancel</button>
+            <button class="btn-accent" type="button" data-action="create-confirm">Add</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  function bannerHTML() {
+    if (!state.corrupt) return "";
+    return `
+      <div class="banner" role="status">
+        <span class="banner-icon" aria-hidden="true">${ICON.warning}</span>
+        <div class="banner-text">
+          <strong>Local data couldn’t be read</strong>
+          <span>Nothing was overwritten. The original file is untouched — this is only a safe preview of the warning state.</span>
+        </div>
+        <button class="banner-dismiss" type="button" data-action="dismiss-corrupt" aria-label="Dismiss warning" title="Dismiss warning">
+          ${ICON.x}
+        </button>
+      </div>
+    `;
+  }
+  function emptyHTML(variant) {
+    const title = state.corrupt
+      ? "Tasks unavailable"
+      : variant === "B"
+        ? "Nothing on your list"
+        : variant === "C"
+          ? "All clear"
+          : "No tasks yet";
+    const copy = state.corrupt
+      ? "The local data file couldn’t be loaded. Dismiss the warning to keep exploring this prototype."
+      : variant === "B"
+        ? "A quiet list is a good list. Add the first task when you’re ready."
+        : "Press <kbd>n</kbd> or use the button below to capture your first task.";
+    return `
+      <div class="empty-state empty-${variant}">
+        <div class="empty-icon">${ICON.listCheck}</div>
+        <h3>${title}</h3>
+        <p>${copy}</p>
+        <button class="empty-cta" type="button" data-action="new">
+          ${ICON.plus}<span>New task</span>
+        </button>
+      </div>
+    `;
+  }
+  /* ---------------------------------------------------------------
+     Variant renderers
+     --------------------------------------------------------------- */
+  /* Variant A — calm, flat, Adwaita-native list. */
+  function buildA() {
+    const groups = STATUS.map((status) => ({
+      ...status,
+      items: state.items.filter((item) => item.status === status.key)
+    }));
+    // While composing, keep the To Do section visible so the inline input
+    // can sit at the top of that group even when it has no items yet.
+    const sections = groups.filter(
+      (group) => group.items.length > 0 || (state.creating && group.key === "todo")
+    );
+    const isEmpty = !state.creating && state.items.length === 0;
+    let body = bannerHTML();
+    if (isEmpty) {
+      body += emptyHTML("A");
+    } else {
+      body += sections.map((group) => `
+        <section class="a-group">
+          <div class="a-group-head">
+            <span class="a-group-label">${group.label}</span>
+            ${group.items.length ? `<span class="a-count">${group.items.length}</span>` : ""}
+          </div>
+          <div class="a-rows">
+            ${state.creating && group.key === "todo" ? composerHTML() : ""}
+            ${group.items.map((item) => `
+              <div class="a-row ${item.id === state.flashId ? "is-new" : ""}" role="listitem" title="${esc(item.title)}">
+                <span class="a-row-title">${esc(item.title)}</span>
+              </div>
+            `).join("")}
+          </div>
+        </section>
+      `).join("");
+    }
+    return `
+      <div class="menu-header a-header">
+        <h2 class="menu-title">To-Do</h2>
+        <button class="new-pill" type="button" data-action="new" title="New task (n)">
+          ${ICON.plus}<span>New</span>
+        </button>
+      </div>
+      <div class="a-scroll">${body}</div>
+    `;
+  }
+  /* Variant B — elevated cards with a status rail + pinned capture bar. */
+  function buildB() {
+    const groups = groupsWithItems();
+    const isEmpty = !state.creating && state.items.length === 0;
+    let body = bannerHTML();
+    if (isEmpty) {
+      body += emptyHTML("B");
+    } else {
+      body += groups.map((group) => `
+        <section class="b-group">
+          <div class="b-group-head" style="--sc:${group.color}">
+            <span class="dot" aria-hidden="true"></span>
+            <span>${group.label}</span>
+            <span class="count">${group.items.length}</span>
+          </div>
+          ${group.items.map((item) => `
+            <article
+              class="b-card ${item.id === state.flashId ? "is-new" : ""}"
+              style="--sc:${group.color}"
+              title="${esc(item.title)}"
+            >
+              <span class="b-card-title">${esc(item.title)}</span>
+            </article>
+          `).join("")}
+        </section>
+      `).join("");
+    }
+    return `
+      <div class="menu-header b-header">
+        <div class="b-title-wrap">
+          <h2 class="menu-title">To-Do</h2>
+          <span class="b-sub">${state.items.length} ${taskWord(state.items.length)}</span>
+        </div>
+      </div>
+      <div class="b-scroll">${body}</div>
+      <div class="b-capture ${state.creating ? "is-expanded" : ""}">
+        ${state.creating ? composerHTML() : `
+          <button class="capture-open" type="button" data-action="new" title="New task (n)">
+            ${ICON.plus}
+            <span>New task</span>
+            <span class="capture-kbd">n</span>
+          </button>
+        `}
+      </div>
+    `;
+  }
+  /* Variant C — count overview strip + dedicated footer dock. */
+  function buildC() {
+    const groups = groupsWithItems();
+    const counts = STATUS.map((status) => ({
+      ...status,
+      count: state.items.filter((item) => item.status === status.key).length
+    }));
+    const isEmpty = !state.creating && state.items.length === 0;
+    let body = bannerHTML();
+    if (isEmpty) {
+      body += emptyHTML("C");
+    } else {
+      body += groups.map((group) => `
+        <section class="c-group">
+          <div class="c-group-head">
+            <span>${group.label}</span>
+            <span class="line" aria-hidden="true"></span>
+            <span class="c-group-count">${group.items.length}</span>
+          </div>
+          ${group.items.map((item) => `
+            <div class="c-row ${item.id === state.flashId ? "is-new" : ""}" role="listitem" style="--sc:${group.color}" title="${esc(item.title)}">
+              <span class="c-dot" aria-hidden="true"></span>
+              <span class="c-row-title">${esc(item.title)}</span>
+            </div>
+          `).join("")}
+        </section>
+      `).join("");
+    }
+    return `
+      <div class="c-top">
+        <h2 class="menu-title">To-Do</h2>
+        <span class="c-total">${state.items.length} ${taskWord(state.items.length)}</span>
+      </div>
+      <div class="c-summary">
+        ${counts.map((status) => `
+          <div class="c-stat ${status.count === 0 ? "is-zero" : ""}" style="--sc:${status.color}">
+            <span class="c-num">${status.count}</span>
+            <span class="c-lbl">${status.label}</span>
+          </div>
+        `).join("")}
+      </div>
+      <div class="c-scroll">${body}</div>
+      ${state.creating ? `<div class="c-composer-wrap">${composerHTML()}</div>` : ""}
+      <footer class="c-footer">
+        <button class="c-new" type="button" data-action="new">
+          ${ICON.plus}<span>New task</span>
+        </button>
+        <span class="c-hints">
+          <kbd>n</kbd> new <span class="sep">·</span> <kbd>Esc</kbd> close
+        </span>
+      </footer>
+    `;
+  }
+  /* ---------------------------------------------------------------
+     Render
+     --------------------------------------------------------------- */
+  function render() {
+    menu.dataset.variant = state.variant;
+    menu.classList.toggle("is-open", state.open);
+    menu.setAttribute("aria-hidden", String(!state.open));
+    indicator.classList.toggle("is-active", state.open);
+    indicator.setAttribute("aria-expanded", String(state.open));
+    menuInner.innerHTML =
+      state.variant === "A" ? buildA() :
+      state.variant === "B" ? buildB() :
+      buildC();
+    variantLabel.textContent = `${state.variant} — ${VARIANTS[state.variant]}`;
+    document.querySelectorAll("[data-preset]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.preset === state.preset));
+    });
+    // Restore focus to the composer after re-renders (variant switch,
+    // inline validation, etc.) so typing is never interrupted.
+    if (state.open && state.creating) {
+      const input = menuInner.querySelector(".composer-input");
+      if (input) {
+        input.focus();
+        const end = input.value.length;
+        try { input.setSelectionRange(end, end); } catch (error) { /* no-op */ }
+      }
+    }
+  }
+  /* ---------------------------------------------------------------
+     Menu open / close
+     --------------------------------------------------------------- */
+  function openMenu() {
+    if (state.open) return;
+    state.open = true;
+    render();
+  }
+  function closeMenu() {
+    state.open = false;
+    state.creating = false;
+    state.draft = "";
+    state.error = false;
+    render();
+  }
+  function toggleMenu() {
+    if (state.open) closeMenu();
+    else openMenu();
+  }
+  /* ---------------------------------------------------------------
+     Create flow
+     --------------------------------------------------------------- */
+  function startCreate() {
+    if (!state.open) state.open = true;
+    if (state.creating) {
+      const input = menuInner.querySelector(".composer-input");
+      if (input) input.focus();
+      return;
+    }
+    state.creating = true;
+    state.draft = "";
+    state.error = false;
+    render();
+  }
+  function confirmCreate() {
+    const input = menuInner.querySelector(".composer-input");
+    if (input) state.draft = input.value;
+    const title = state.draft.trim();
+    if (!title) {
+      // Reject empty/whitespace-only titles, keep the composer open and
+      // focused, and show subtle inline feedback.
+      state.error = true;
+      render();
+      return;
+    }
+    const item = makeItem(title, "todo", "medium"); // default priority: medium
+    state.items.unshift(item);                     // newest first in To Do
+    state.flashId = item.id;
+    state.creating = false;
+    state.draft = "";
+    state.error = false;
+    state.preset = null;
+    render();
+    window.setTimeout(() => {
+      if (state.flashId === item.id) state.flashId = null;
+    }, 1500);
+  }
+  function cancelCreate() {
+    state.creating = false;
+    state.draft = "";
+    state.error = false;
+    render();
+  }
+  /* ---------------------------------------------------------------
+     Variants + presets
+     --------------------------------------------------------------- */
+  function setVariant(variant) {
+    if (!VARIANT_ORDER.includes(variant)) return;
+    state.variant = variant;
+    // Keep the URL in sync. Wrapped in try/catch because some browsers are
+    // strict about replaceState on file:// URLs.
+    try {
+      history.replaceState(null, "", `?variant=${variant}`);
+    } catch (error) { /* prototype still works without URL sync */ }
+    render();
+  }
+  function cycleVariant(direction) {
+    const index = VARIANT_ORDER.indexOf(state.variant);
+    const next = (index + direction + VARIANT_ORDER.length) % VARIANT_ORDER.length;
+    setVariant(VARIANT_ORDER[next]);
+  }
+  function applyPreset(name) {
+    state.creating = false;
+    state.draft = "";
+    state.error = false;
+    state.flashId = null;
+    state.open = true;
+    state.preset = name;
+    switch (name) {
+      case "populated":
+        state.corrupt = false;
+        state.items = PRESETS.populated.map((item) => ({ ...item }));
+        break;
+      case "empty":
+        state.corrupt = false;
+        state.items = [];
+        break;
+      case "overflow":
+        state.corrupt = false;
+        state.items = PRESETS.overflow.map((item) => ({ ...item }));
+        break;
+      case "corrupt":
+        // Simulate an unreadable file: no items shown, banner displayed,
+        // and nothing is written or overwritten anywhere.
+        state.corrupt = true;
+        state.items = [];
+        break;
+      default:
+        break;
+    }
+    render();
+  }
+  /* ---------------------------------------------------------------
+     Keyboard
+     --------------------------------------------------------------- */
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const typing = target instanceof HTMLElement && (
+      target.tagName === "INPUT" ||
+      target.tagName === "TEXTAREA" ||
+      target.isContentEditable
+    );
+    // While typing, let the input handle everything (including the letter
+    // `n` and Escape for cancelling the composer).
+    if (typing) return;
+    if (event.key === "Escape") {
+      if (!state.open) return;
+      event.preventDefault();
+      // Escape cancels an open composer first; a second Escape closes the
+      // menu (matches the "first Escape does not close the dropdown" rule).
+      if (state.creating) cancelCreate();
+      else closeMenu();
+      return;
+    }
+    if ((event.key === "n" || event.key === "N") && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (!state.open) return;
+      event.preventDefault();
+      startCreate();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      event.preventDefault();
+      cycleVariant(event.key === "ArrowRight" ? 1 : -1);
+    }
+  });
+  /* Composer-specific keys (delegated because the composer is re-rendered) */
+  menuInner.addEventListener("keydown", (event) => {
+    const input = event.target.closest(".composer-input");
+    if (!input) return;
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      confirmCreate();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelCreate();
+    }
+  });
+  /* Track the draft without re-rendering on every keystroke */
+  menuInner.addEventListener("input", (event) => {
+    const input = event.target.closest(".composer-input");
+    if (!input) return;
+    state.draft = input.value;
+    // Clear the error styling as soon as the user starts fixing the title.
+    if (state.error) {
+      state.error = false;
+      input.setAttribute("aria-invalid", "false");
+      const composer = input.closest(".composer");
+      const hint = composer.querySelector(".composer-hint");
+      composer.classList.remove("has-error");
+      hint.classList.remove("is-error");
+      hint.textContent = "Enter to add · Esc to cancel";
+    }
+  });
+  /* ---------------------------------------------------------------
+     Pointer interactions
+     --------------------------------------------------------------- */
+  indicator.addEventListener("click", (event) => {
+    event.preventDefault();
+    toggleMenu();
+  });
+  document.addEventListener("click", (event) => {
+    const presetButton = event.target.closest("[data-preset]");
+    if (presetButton) {
+      applyPreset(presetButton.dataset.preset);
+      return;
+    }
+    const actionElement = event.target.closest("[data-action]");
+    if (!actionElement) return;
+    switch (actionElement.dataset.action) {
+      case "new":
+        startCreate();
+        break;
+      case "create-confirm":
+        confirmCreate();
+        break;
+      case "create-cancel":
+        cancelCreate();
+        break;
+      case "dismiss-corrupt":
+        state.corrupt = false;
+        state.preset = null;
+        render();
+        break;
+      case "prev-variant":
+        cycleVariant(-1);
+        break;
+      case "next-variant":
+        cycleVariant(1);
+        break;
+      default:
+        break;
+    }
+  });
+  // Click outside closes the menu. Clicks on the indicator are excluded so
+  // its own click handler can toggle. Clicks on the floating prototype bar
+  // are also excluded so states/variants can be compared without reopening.
+  document.addEventListener("pointerdown", (event) => {
+    if (!state.open) return;
+    if (event.target.closest("#menu")) return;
+    if (event.target.closest("#indicator")) return;
+    if (event.target.closest("#protoBar")) return;
+    closeMenu();
+  });
+  /* ---------------------------------------------------------------
+     Mock clock
+     --------------------------------------------------------------- */
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function updateClock() {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, "0");
+    const minutes = String(now.getMinutes()).padStart(2, "0");
+    document.getElementById("clock").textContent =
+      `${DAYS[now.getDay()]} ${MONTHS[now.getMonth()]} ${now.getDate()} ${hours}:${minutes}`;
+  }
+  updateClock();
+  window.setInterval(updateClock, 15000);
+  /* ---------------------------------------------------------------
+     Debug handle + initial paint
+     --------------------------------------------------------------- */
+  window.__slice001Prototype = { state, applyPreset, setVariant, render };
+  render();
+})();
+</script>
+
+
+
+</body>
+</html>
