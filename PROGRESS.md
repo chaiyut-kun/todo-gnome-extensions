@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** 002-edit-delete-undo
 - **Branch:** 002-edit-delete-undo
-- **Step:** implement ✅ (headless + smoke test) → รอ manual devkit verification / converge
-- **Task:** —
+- **Step:** implement ✅ (headless + smoke test) → รอ manual devkit verification / converge (แทรก Task 6 ของ Slice 001: `Super + K` global shortcut ให้ opencode)
+- **Task:** Slice 001 Task 6 ⬜ (opencode)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -65,6 +65,7 @@
 - 2026-12-10 — จบ /understand-diff (base: main, 42 files changed; 31 indexed nodes + 24 unindexed files เนื่องจาก graph อยู่ที่ d7e1555) → เขียน .ua/diff-overlay.json พร้อมเข้า Gate 3
 - 2026-12-10 — ผ่าน Gate 3 (code-review 2 แกน + แก้ findings ใน 0883e32 และ re-check ผ่าน, user approve แล้ว) → รอ setup GitHub remote + สร้าง PR
 - 2026-12-10 — Merge branch 001-panel-indicator-create-list เข้า main แบบ local (ข้าม GitHub PR ตาม user) และลบ branch เดิม; 23/23 core tests ผ่าน
+- 2026-12-10 — เพิ่ม FR-012 (global shortcut Super + K) ใน spec.md + Task 6 [AI] ใน impl-plan.md พร้อม handoff ให้ opencode
 - 2026-12-10 — Retro Slice 001 (1–2): สร้าง GLOSSARY.md (7 คำ), ตรวจ ADR (ไม่ต้องเพิ่มจาก 0001), อัปเดต Learning levels ใน PROGRESS.md
 - 2026-12-10 — Retro Slice 001 (3): รัน /understand (full rebuild, exclude learning/) ถึง 97f69f7 (33 files, 57 nodes, 76 edges, 6 layers, 6 tour steps)
 - 2026-12-10 — จบ /speckit-specify สำหรับ 002-edit-delete-undo (สร้าง branch, spec.md, checklists/requirements.md)

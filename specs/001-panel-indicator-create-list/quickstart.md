@@ -18,6 +18,7 @@ Expected: All unit tests for [core-api.md](./contracts/core-api.md) (`todoModel`
 ## 2. Link Extension & Launch GNOME Shell Devkit
 
 ```bash
+glib-compile-schemas extension/schemas/
 mkdir -p ~/.local/share/gnome-shell/extensions
 ln -sfn "$(pwd)/extension" ~/.local/share/gnome-shell/extensions/simple-todo@chaiyut-kun
 dbus-run-session gnome-shell --devkit --wayland
@@ -32,7 +33,7 @@ gnome-extensions enable simple-todo@chaiyut-kun
 ## 3. End-to-End Verification Checklist
 
 1. **Top Bar Indicator (US1)**: Icon-only To-Do indicator appears to the left of the Wi-Fi / system tray (no numeric badge).
-2. **Open / Close (US1)**: Clicking the indicator opens the `449×508px` Variant C popover immediately; clicking outside, clicking the indicator again, or pressing `Escape` closes it.
+2. **Open / Close (US1)**: Clicking the indicator or pressing `Super + K` opens the `449×508px` Variant C popover immediately; clicking outside, clicking the indicator again, pressing `Super + K`, or pressing `Escape` closes it.
 3. **Empty State (US1)**: With no `todos.json`, opening the menu shows the empty state with a `+ New task` CTA.
 4. **Create Flow (US2)**:
    - Click `+ New task` or press `n` → inline `St.Entry` appears at the top of `To Do` with focus.
