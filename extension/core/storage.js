@@ -1,12 +1,8 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { SCHEMA_VERSION, createEmptyStore, validateTodoItem } from './todoModel.js';
+import { SCHEMA_VERSION, createEmptyStore, isPlainObject, validateTodoItem } from './todoModel.js';
 
 export { SCHEMA_VERSION };
-
-function isPlainObject(value) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function corruptResult(error) {
     return {

@@ -17,6 +17,10 @@ import { saveStoreAtomic } from '../core/storage.js';
 
 const COMPOSER_DEFAULT_HINT = 'Enter to save · Esc to cancel';
 
+function statusSlug(status) {
+    return status.replace('_', '-');
+}
+
 export class TodoIndicator extends PanelMenu.Button {
     static {
         GObject.registerClass(this);
@@ -283,6 +287,7 @@ export class TodoIndicator extends PanelMenu.Button {
         if (!this._composerOpen && (symbol === Clutter.KEY_n || symbol === Clutter.KEY_N)) {
             const mods = event.get_state();
             const hasModifier = (mods & (
+                Clutter.ModifierType.SHIFT_MASK |
                 Clutter.ModifierType.CONTROL_MASK |
                 Clutter.ModifierType.MOD1_MASK |
                 Clutter.ModifierType.SUPER_MASK
@@ -381,7 +386,7 @@ export class TodoIndicator extends PanelMenu.Button {
         for (const key of STATUS_ORDER) {
             const label = this._statNumLabels[key];
             const count = counts[key];
-            const colorClass = `todo-stat-num-${key.replace('_', '-')}`;
+            const colorClass = `todo-stat-num-${statusSlug(key)}`;
             label.text = String(count);
             label.style_class = count === 0
                 ? 'todo-stat-num todo-stat-num-zero'
@@ -425,11 +430,10 @@ export class TodoIndicator extends PanelMenu.Button {
             for (const item of group.items) {
                 const card = new St.BoxLayout({
                     style_class: 'todo-card',
-                    reactive: true,
                     x_expand: true,
                 });
                 card.add_child(new St.Widget({
-                    style_class: `todo-dot todo-dot-${group.key.replace('_', '-')}`,
+                    style_class: `todo-dot todo-dot-${statusSlug(group.key)}`,
                     y_align: Clutter.ActorAlign.START,
                 }));
                 const titleLabel = new St.Label({

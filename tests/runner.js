@@ -24,14 +24,9 @@ async function main() {
     System.exit(failed > 0 ? 1 : 0);
 }
 
-const isEntrypoint = GLib.canonicalize_filename(System.programPath, null) ===
-    Gio.File.new_for_uri(import.meta.url).get_path();
-
-if (isEntrypoint) {
-    try {
-        await main();
-    } catch (err) {
-        printerr(err?.stack || err?.message || String(err));
-        System.exit(1);
-    }
+try {
+    await main();
+} catch (err) {
+    printerr(err?.stack || err?.message || String(err));
+    System.exit(1);
 }
