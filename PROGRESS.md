@@ -5,7 +5,7 @@
 ## Now
 - **Slice:** 001-panel-indicator-create-list (merged)
 - **Branch:** main
-- **Step:** `retro` — สร้าง `GLOSSARY.md`, ตรวจ ADR (ไม่ต้องเพิ่ม), อัปเดต Learning แล้ว → ถัดไป: รัน `/understand` (incremental) แล้วเริ่ม `002-edit-delete-undo`
+- **Step:** `ready` — จบ `retro` ของ Slice 001 ครบแล้ว (GLOSSARY, Learning, `/understand`) → ถัดไป: เริ่ม `002-edit-delete-undo` (`/speckit-specify`)
 - **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → Task 5 ✅
 - **Blocked / รอ decision:** —
 
@@ -66,3 +66,4 @@
 - 2026-12-10 — ผ่าน Gate 3 (code-review 2 แกน + แก้ findings ใน 0883e32 และ re-check ผ่าน, user approve แล้ว) → รอ setup GitHub remote + สร้าง PR
 - 2026-12-10 — Merge branch 001-panel-indicator-create-list เข้า main แบบ local (ข้าม GitHub PR ตาม user) และลบ branch เดิม; 23/23 core tests ผ่าน
 - 2026-12-10 — Retro Slice 001 (1–2): สร้าง GLOSSARY.md (7 คำ), ตรวจ ADR (ไม่ต้องเพิ่มจาก 0001), อัปเดต Learning levels ใน PROGRESS.md
+- 2026-12-10 — Retro Slice 001 (3): รัน /understand (full rebuild, exclude learning/) ถึง 97f69f7 (33 files, 57 nodes, 76 edges, 6 layers, 6 tour steps)
