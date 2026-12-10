@@ -1,15 +1,11 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
-import { createEmptyStore, STATUS_ORDER, PRIORITIES } from './todoModel.js';
+import { SCHEMA_VERSION, createEmptyStore, validateTodoItem } from './todoModel.js';
 
-export const SCHEMA_VERSION = 1;
+export { SCHEMA_VERSION };
 
 function isPlainObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isNonEmptyString(value) {
-    return typeof value === 'string' && value.trim().length > 0;
 }
 
 function corruptResult(error) {
@@ -73,19 +69,9 @@ export function parseStore(jsonText) {
         return corruptResult('Store items must be an array');
 
     for (let i = 0; i < data.items.length; i++) {
-        const item = data.items[i];
-        if (!isPlainObject(item))
-            return corruptResult(`Item at index ${i} must be an object`);
-        if (!isNonEmptyString(item.id))
-            return corruptResult(`Item at index ${i} must have a non-empty id`);
-        if (!isNonEmptyString(item.title))
-            return corruptResult(`Item at index ${i} must have a non-empty title`);
-        if (typeof item.status !== 'string' || !STATUS_ORDER.includes(item.status))
-            return corruptResult(`Item at index ${i} has invalid status: ${item.status}`);
-        if (typeof item.priority !== 'string' || !PRIORITIES.includes(item.priority))
-            return corruptResult(`Item at index ${i} has invalid priority: ${item.priority}`);
-        if (!isNonEmptyString(item.createdAt))
-            return corruptResult(`Item at index ${i} must have a non-empty createdAt`);
+        const itemError = validateTodoItem(data.items[i], i);
+        if (itemError !== null)
+            return corruptResult(itemError);
     }
 
     return {

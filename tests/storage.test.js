@@ -132,6 +132,9 @@ test('parseStore rejects invalid schema shapes without throwing', () => {
         { version: 1, items: [{ ...validItem, title: '   ' }] },
         { version: 1, items: [{ ...validItem, id: '' }] },
         { version: 1, items: [{ ...validItem, createdAt: '' }] },
+        { version: 1, items: [{ ...validItem, createdAt: 'not-a-date' }] },
+        { version: 1, items: [{ ...validItem, createdAt: '2026-12-10' }] },
+        { version: 1, items: [{ ...validItem, createdAt: '2026-13-99T00:00:00.000Z' }] },
     ];
 
     for (const payload of invalidPayloads) {

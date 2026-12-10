@@ -8,10 +8,45 @@ export const STATUS_LABELS = {
 };
 export const PRIORITIES = ['low', 'medium', 'high'];
 
-const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 1;
 const DEFAULT_STATUS = 'todo';
 const DEFAULT_PRIORITY = 'medium';
 const EMPTY_TITLE_ERROR = 'Title cannot be empty';
+const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+
+function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value) {
+    return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isValidIsoDateTime(value) {
+    return typeof value === 'string' && ISO_DATETIME_RE.test(value) && !Number.isNaN(Date.parse(value));
+}
+
+/**
+ * Validate a persisted TodoItem object. Returns an error message or null if valid.
+ * @param {unknown} item
+ * @param {number} index
+ * @returns {string | null}
+ */
+export function validateTodoItem(item, index) {
+    if (!isPlainObject(item))
+        return `Item at index ${index} must be an object`;
+    if (!isNonEmptyString(item.id))
+        return `Item at index ${index} must have a non-empty id`;
+    if (!isNonEmptyString(item.title))
+        return `Item at index ${index} must have a non-empty title`;
+    if (typeof item.status !== 'string' || !STATUS_ORDER.includes(item.status))
+        return `Item at index ${index} has invalid status: ${item.status}`;
+    if (typeof item.priority !== 'string' || !PRIORITIES.includes(item.priority))
+        return `Item at index ${index} has invalid priority: ${item.priority}`;
+    if (!isValidIsoDateTime(item.createdAt))
+        return `Item at index ${index} must have a valid ISO-8601 createdAt`;
+    return null;
+}
 
 /**
  * @typedef {Object} TodoItem
