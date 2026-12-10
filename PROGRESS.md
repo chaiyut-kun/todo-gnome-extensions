@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** 002-edit-delete-undo
 - **Branch:** 002-edit-delete-undo
-- **Step:** Gate 2 ✅ → implement
-- **Task:** Task 2 ✅ → Task 3 [AI · Antigravity] — Variant C CSS (priority, inline edit, hover delete, undo bar)
+- **Step:** implement ✅ (headless + smoke test) → รอ manual devkit verification / converge
+- **Task:** —
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -77,3 +77,5 @@
 - 2026-12-10 — ผ่าน Gate 2 (approve impl-plan.md) สำหรับ 002-edit-delete-undo พร้อมเริ่ม implement (Tasks 1–2 [AI · opencode], Tasks 3–4 [AI · Antigravity])
 - 2026-12-10 — จบ Task 1 [AI · opencode]: TDD red→green, `PRIORITY_LABELS` + `updateTodo`/`deleteTodo`/`restoreTodo` ใน `extension/core/todoModel.js` (29 tests ใน suite นี้; รวมทั้งชุด 40 passed, 0 failed)
 - 2026-12-10 — จบ Task 2 [AI · opencode]: TDD red→green, `extension/core/undoStack.js` + `tests/undoStack.test.js` (LIFO, peek/clear, integration 5 deletions ข้าม StatusGroup) และเพิ่ม suite ใน `tests/runner.js` (รวมทั้งชุด 44 passed, 0 failed)
+- 2026-12-10 — จบ Task 3 [AI · Antigravity]: เพิ่ม Variant C CSS สำหรับ Priority indicator, inline edit card, hover delete, และ Undo bar ใน `extension/stylesheet.css` (44 passed, 0 failed)
+- 2026-12-10 — จบ Task 4 [AI · Antigravity]: implement Slice 002 UI ใน `extension/ui/todoIndicator.js` (Priority indicator, inline edit, hover delete, LIFO Undo + `Ctrl+Z`, FR-011 safe save); core tests 44 passed + GNOME Shell 50.6 devkit smoke test `State: ACTIVE` ไร้ JS error

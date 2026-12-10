@@ -145,16 +145,16 @@ git commit -m "feat(core): add pure LIFO UndoStack"
   - Inline edit card: `.todo-edit-card`, `.todo-edit-card-focused`, `.todo-edit-card-error`, `.todo-edit-entry`, `.todo-priority-picker`, `.todo-priority-btn`, `.todo-priority-btn-active`, `.todo-priority-btn-low`, `.todo-priority-btn-medium`, `.todo-priority-btn-high`, `.todo-edit-footer`, `.todo-edit-hint`, `.todo-edit-hint-error`
   - Persistent Undo bar: `.todo-undo-bar`, `.todo-undo-text`, `.todo-undo-count`, `.todo-undo-btn`, `.todo-undo-btn:hover`
 
-- [ ] **Step 1: Add Slice 002 CSS rules to `extension/stylesheet.css`**
+- [x] **Step 1: Add Slice 002 CSS rules to `extension/stylesheet.css`**
 
 คงความกว้าง `449px` และโทนสี Variant C (ความชัดเจนของปุ่ม Delete ตอน hover ควบคุมด้วย `actor.opacity = 0 / 255` ใน JS เพื่อความเสถียรบน GNOME 50 St)
 
-- [ ] **Step 2: Run headless core tests**
+- [x] **Step 2: Run headless core tests**
 
 Run: `gjs -m tests/runner.js`
 Expected: All core tests PASS, exit code `0`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add extension/stylesheet.css
@@ -176,7 +176,7 @@ git commit -m "feat(ui): add styles for priority indicator, inline edit, hover d
 - Consumes: `PRIORITY_LABELS`, `PRIORITIES`, `updateTodo`, `deleteTodo`, `restoreTodo` from `../core/todoModel.js`; `UndoStack` from `../core/undoStack.js`; `saveStoreAtomic` from `../core/storage.js`
 - Produces: updated `TodoIndicator` implementing FR-001 through FR-012
 
-- [ ] **Step 1: Implement Slice 002 UI in `extension/ui/todoIndicator.js`**
+- [x] **Step 1: Implement Slice 002 UI in `extension/ui/todoIndicator.js`**
 
 - **State**: เพิ่ม `this._undoStack = new UndoStack()`, `this._editingItemId = null`, `this._editingPriority = null`, `this._editError = null`, `this._editEntry = null`, `this._editCard = null`, `this._editHint = null`
 - **Undo Bar**: เพิ่ม `this._undoBar` (`St.BoxLayout`, `visible: false`) ระหว่าง `this._scrollView` และ `this._composerWrap` แสดง `title` ล่าสุด (ellipsize), จำนวนที่เหลือเมื่อ `size > 1`, และปุ่ม `Undo`
@@ -192,7 +192,7 @@ git commit -m "feat(ui): add styles for priority indicator, inline edit, hover d
 1. Run: `gjs -m tests/runner.js` → Expected: PASS (exit code `0`)
 2. Verify in `dbus-run-session gnome-shell --devkit --wayland` following `specs/002-edit-delete-undo/quickstart.md` (Priority indicator, inline edit, hover delete, LIFO Undo + `Ctrl+Z`, persistence, และวัดเวลา `< 100ms` ด้วย `GLib.get_monotonic_time()`)
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add extension/ui/todoIndicator.js
