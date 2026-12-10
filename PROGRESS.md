@@ -5,7 +5,7 @@
 ## Now
 - **Slice:** 001-panel-indicator-create-list (merged)
 - **Branch:** main
-- **Step:** `retro` — merge `001-panel-indicator-create-list` เข้า `main` แล้ว → ถัดไป: อัปเดต GLOSSARY / ADR / learning + `/understand` (incremental) แล้วเริ่ม `002-edit-delete-undo`
+- **Step:** `retro` — สร้าง `GLOSSARY.md`, ตรวจ ADR (ไม่ต้องเพิ่ม), อัปเดต Learning แล้ว → ถัดไป: รัน `/understand` (incremental) แล้วเริ่ม `002-edit-delete-undo`
 - **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → Task 5 ✅
 - **Blocked / รอ decision:** —
 
@@ -31,12 +31,12 @@
 
 | Topic | Level | Last touched | Record |
 |---|---|---|---|
-| spec-kit flow | 1 | 2026-12-10 | — |
-| superpowers flow | 1 | 2026-12-10 | — |
+| spec-kit flow | 2 | 2026-12-10 | — |
+| superpowers flow | 2 | 2026-12-10 | — |
 | git (branch, commit, worktree) | 1 | 2026-12-10 | — |
-| GNOME Shell extension (GJS ESM) | 0 | — | — |
-| TDD (red → green → refactor) | 0 | — | — |
-| Domain modeling (GLOSSARY, ADR) | 0 | — | — |
+| GNOME Shell extension (GJS ESM) | 1 | 2026-12-10 | — |
+| TDD (red → green → refactor) | 1 | 2026-12-10 | — |
+| Domain modeling (GLOSSARY, ADR) | 1 | 2026-12-10 | — |
 
 ## Log
 - 2026-12-10 — Grilling workflow เสร็จ (D1–D16), setup repo + docs
@@ -65,3 +65,4 @@
 - 2026-12-10 — จบ /understand-diff (base: main, 42 files changed; 31 indexed nodes + 24 unindexed files เนื่องจาก graph อยู่ที่ d7e1555) → เขียน .ua/diff-overlay.json พร้อมเข้า Gate 3
 - 2026-12-10 — ผ่าน Gate 3 (code-review 2 แกน + แก้ findings ใน 0883e32 และ re-check ผ่าน, user approve แล้ว) → รอ setup GitHub remote + สร้าง PR
 - 2026-12-10 — Merge branch 001-panel-indicator-create-list เข้า main แบบ local (ข้าม GitHub PR ตาม user) และลบ branch เดิม; 23/23 core tests ผ่าน
+- 2026-12-10 — Retro Slice 001 (1–2): สร้าง GLOSSARY.md (7 คำ), ตรวจ ADR (ไม่ต้องเพิ่มจาก 0001), อัปเดต Learning levels ใน PROGRESS.md

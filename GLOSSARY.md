@@ -1,0 +1,33 @@
+# Simple To-Do
+
+Personal task tracking inside the GNOME Shell top bar, backed by a shared local store for both the extension and future tools.
+
+## Language
+
+**TodoItem**:
+A single task tracked by the user, with a title, **Status**, **Priority**, and creation timestamp.
+_Avoid_: Task, card, entry, note
+
+**TodoStore**:
+The versioned collection of all **TodoItem**s persisted locally and shared across the extension and future tools.
+_Avoid_: Database, state, list file
+
+**Status**:
+The workflow state of a **TodoItem** — `To Do`, `In Progress`, or `Done`.
+_Avoid_: State, stage, column
+
+**StatusGroup**:
+A display section grouping **TodoItem**s that share the same **Status** in fixed order (`To Do` → `In Progress` → `Done`), omitted when empty.
+_Avoid_: Bucket, section, category
+
+**Priority**:
+The urgency level of a **TodoItem** — `low`, `medium`, or `high`.
+_Avoid_: Importance, severity, rank
+
+**Panel Indicator**:
+The icon-only button in the GNOME Shell top bar that toggles the **Todo Popover**.
+_Avoid_: Tray icon, applet, widget
+
+**Todo Popover**:
+The floating menu anchored to the **Panel Indicator** where the user views **StatusGroup**s and captures new **TodoItem**s.
+_Avoid_: Dropdown, modal, dialog, popup
