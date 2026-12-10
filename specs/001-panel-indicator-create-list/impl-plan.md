@@ -194,17 +194,17 @@ git commit -m "feat(core): add versioned atomic JSON storage with corrupt backup
   - `extension/metadata.json` (`uuid: "simple-todo@chaiyut-kun"`, `shell-version: ["50"]`)
   - Variant C CSS classes (`todo-popover`, `todo-overview`, `todo-scroll`, `todo-group`, `todo-card`, `todo-composer`, `todo-footer`, `todo-banner`, `todo-empty`)
 
-- [ ] **Step 1: Create `extension/metadata.json` and `extension/stylesheet.css`**
+- [x] **Step 1: Create `extension/metadata.json` and `extension/stylesheet.css`**
 
 - `metadata.json`: `name`, `description`, `uuid: "simple-todo@chaiyut-kun"`, `shell-version: ["50"]`, `version: 1`
 - `stylesheet.css`: สไตล์ Variant C (`width: 449px`, `max-height: 508px`, overview bar, status dot colors, card title wrapping, inline composer, footer dock, warning banner, empty state)
 
-- [ ] **Step 2: Verify JSON syntax**
+- [x] **Step 2: Verify JSON syntax**
 
 Run: `python3 -c "import json; json.load(open('extension/metadata.json')); print('metadata OK')"`
 Expected: `metadata OK`
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add extension/metadata.json extension/stylesheet.css

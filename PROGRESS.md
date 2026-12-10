@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** 001-panel-indicator-create-list
 - **Branch:** 001-panel-indicator-create-list
-- **Step:** `implement` — จบ Task 3 (`storage.js`) → ถัดไป: Task 4 `[AI]` (`metadata.json` + `stylesheet.css`)
-- **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → ถัดไป Task 4 `[AI]`
+- **Step:** `implement` — จบ Task 4 (`metadata.json` + `stylesheet.css`) → ถัดไป: Task 5 `[AI]` (`todoIndicator.js` + `extension.js`)
+- **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → ถัดไป Task 5 `[AI]`
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -56,3 +56,4 @@
 - 2026-12-10 — สร้าง `/understand` baseline knowledge graph (`.ua/knowledge-graph.json`, 27 files, 40 nodes, 30 edges, 4 layers, 5 tour steps) และเพิ่ม `.ua/` ลง `.gitignore`
 - 2026-12-10 — สร้างสื่อการสอน `/teach` ใน `learning/` (MISSION, RESOURCES, NOTES, shared assets, Lesson 0001–0002, Reference 0001)
 - 2026-12-10 — จบ Task 3 [AI]: TDD red→green, `extension/core/storage.js` + `tests/storage.test.js` (23 passed, 0 failed)
+- 2026-12-10 — จบ Task 4 [AI]: สร้าง `extension/metadata.json` (GNOME 50) + `extension/stylesheet.css` (Variant C St CSS)
