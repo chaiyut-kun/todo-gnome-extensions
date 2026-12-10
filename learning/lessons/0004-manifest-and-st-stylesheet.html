@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0004: Extension Manifest (metadata.json) &amp; St Stylesheet</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+  <script defer src="../assets/quiz.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Learning</strong>
+      <nav class="nav-links">
+        <a href="0001-zero-dep-test-runner.html">Lesson 1</a>
+        <a href="0002-pure-core-patterns.html">Lesson 2</a>
+        <a href="0003-atomic-storage-and-recovery.html">Lesson 3</a>
+        <a href="0004-manifest-and-st-stylesheet.html">Lesson 4</a>
+        <a href="../reference/0001-core-and-tdd-cheatsheet.html">Cheat Sheet 1</a>
+        <a href="../reference/0002-manifest-and-st-css-cheatsheet.html">Cheat Sheet 2</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Lesson 0004 · Task 4 (metadata.json &amp; stylesheet.css)</div>
+    <h1>โครงสร้าง Extension Manifest (<code>metadata.json</code>) และ St <code>stylesheet.css</code></h1>
+    <p class="lead">
+      รู้จัก 2 ไฟล์หน้าด่านของ GNOME Shell Extension: <code>metadata.json</code> ที่บอกตัวตนกับ GNOME Shell และ <code>stylesheet.css</code> ที่ใช้ CSS เฉพาะทางของ St (Shell Toolkit) ไม่ใช่ Web CSS ทั่วไป
+    </p>
+
+    <h2>1. โครงสร้าง Extension &amp; <code>metadata.json</code> (Manifest)</h2>
+    <p>
+      ตามเอกสารทางการของ <a href="https://gjs.guide/extensions/overview/anatomy.html" target="_blank" rel="noopener">GJS Guide — Anatomy of an Extension</a> GNOME Shell บังคับให้มีเพียง <strong>2 ไฟล์</strong> เท่านั้นคือ <code>metadata.json</code> และ <code>extension.js</code> ส่วนไฟล์อื่นอย่าง <code>stylesheet.css</code> เป็น optional
+    </p>
+    <div class="diagram">~/.local/share/gnome-shell/extensions/
+└── simple-todo@chaiyut-kun/       ← ชื่อโฟลเดอร์ต้องตรงกับ "uuid" เป๊ะ
+    ├── metadata.json              ← บอก uuid, name, shell-version: ["50"]
+    ├── extension.js               ← entrypoint (enable() / disable())
+    └── stylesheet.css             ← optional, GNOME Shell โหลดให้อัตโนมัติ</div>
+    <p>
+      ตัวอย่างจริงจาก <code>extension/metadata.json</code> ในโปรเจกต์ของเรา:
+    </p>
+    <pre><code>{
+  "uuid": "simple-todo@chaiyut-kun",
+  "name": "Simple To-Do",
+  "description": "Minimal panel indicator To-Do list with local JSON storage.",
+  "shell-version": ["50"],
+  "version": 1
+}</code></pre>
+    <ul>
+      <li><code>uuid</code> (บังคับ) — รหัสประจำตัวรูปแบบคล้ายอีเมล/reverse-DNS และ<strong>ต้องตรงกับชื่อโฟลเดอร์</strong>ที่ติดตั้ง มิฉะนั้น GNOME Shell จะไม่โหลด</li>
+      <li><code>name</code> (บังคับ) — ชื่อที่แสดงในแอป Extensions / GNOME Settings</li>
+      <li><code>shell-version</code> (บังคับ) — array ของ major version ที่รองรับ (เช่น <code>["50"]</code>) หากไม่ตรงกับ GNOME Shell ที่รันอยู่ extension จะถูก block</li>
+      <li><code>description</code>, <code>version</code> — คำอธิบายสั้นและเลขเวอร์ชันของ extension เอง</li>
+    </ul>
+
+    <div class="callout callout-tip">
+      <strong>ทำไมโปรเจกต์นี้แยก <code>extension/</code> ออกจาก <code>tests/</code>?</strong>
+      เพื่อให้เรา symlink โฟลเดอร์ <code>extension/</code> เข้าไปที่ <code>~/.local/share/gnome-shell/extensions/simple-todo@chaiyut-kun</code> ได้ตรง ๆ โดยไม่พกไฟล์ test หรือเอกสารติดเข้าไปใน GNOME Shell
+    </div>
+
+    <h2>2. <code>stylesheet.css</code> และข้อแตกต่างระหว่าง Web CSS กับ St CSS</h2>
+    <p>
+      UI ของ GNOME Shell สร้างด้วย <strong>St (Shell Toolkit)</strong> บน Clutter ไม่ใช่เบราว์เซอร์ เมื่อมีไฟล์ <code>stylesheet.css</code> อยู่ที่ root ของ extension GNOME Shell จะโหลดให้เองอัตโนมัติ และในโค้ด JS เราเชื่อม widget เข้ากับ CSS ด้วย <code>style_class</code>:
+    </p>
+    <pre><code>// ตัวอย่างการผูก style_class ใน GJS
+const title = new St.Label({
+    text: 'To-Do',
+    style_class: 'todo-title',
+});</code></pre>
+
+    <div class="callout">
+      <strong>ระวัง Global Scope!</strong>
+      <code>stylesheet.css</code> ของ extension มีผลกับ <strong>ทั้ง GNOME Shell</strong> (ไม่จำกัดเฉพาะ popup ของเรา แต่ไม่มีผลกับหน้าต่าง <code>prefs.js</code> ที่ใช้ GTK4) ดังนั้นทุก class ใน <code>extension/stylesheet.css</code> จึงขึ้นต้นด้วย prefix <code>.todo-*</code> เพื่อไม่ให้ไปทับ style ของระบบโดยบังเอิญ
+    </div>
+
+    <p>ตารางเปรียบเทียบ Web CSS (ที่เห็นใน <code>ui-prototype.html</code>) กับ St CSS (ใน <code>extension/stylesheet.css</code>):</p>
+    <table>
+      <thead>
+        <tr>
+          <th>สิ่งที่ต้องการ</th>
+          <th>Web CSS (ใช้ใน St ไม่ได้)</th>
+          <th>GNOME Shell St CSS (ใช้ได้จริง)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>สีที่ใช้ซ้ำ</td>
+          <td><code>var(--accent)</code></td>
+          <td>ระบุค่าสีตรง ๆ เช่น <code>#3584e4</code></td>
+        </tr>
+        <tr>
+          <td>จัดเรียง + ระยะห่าง</td>
+          <td><code>display: flex; gap: 8px;</code></td>
+          <td>ใช้ <code>St.BoxLayout</code> + <code>spacing: 8px;</code></td>
+        </tr>
+        <tr>
+          <td>จุดวงกลม</td>
+          <td><code>border-radius: 50%;</code></td>
+          <td><code>width: 6px; height: 6px; border-radius: 3px;</code></td>
+        </tr>
+        <tr>
+          <td>แอนิเมชัน</td>
+          <td><code>transition: background 0.1s ease;</code></td>
+          <td><code>transition-duration: 100ms;</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>ตัวอย่างจริงจาก <code>extension/stylesheet.css</code> (Variant C):</p>
+    <pre><code>.todo-popover {
+    width: 449px;
+    max-height: 508px;
+}
+
+.todo-card {
+    spacing: 8px;
+    margin: 2px 0;
+    padding: 7px 8px;
+    border-radius: 8px;
+    color: #e9e8e4;
+    font-size: 13px;
+    transition-duration: 100ms;
+}
+
+.todo-card:hover {
+    background-color: rgba(255, 255, 255, 0.045);
+}</code></pre>
+
+    <h2>3. ทดสอบความเข้าใจ (Predict &amp; Retrieve)</h2>
+    <div class="quiz-box" data-quiz>
+      <div class="quiz-header">
+        <strong>แบบฝึกหัดทบทวน (4 ข้อ)</strong>
+        <span class="quiz-score">คะแนน: 0 / 4</span>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="ชื่อโฟลเดอร์ใน ~/.local/share/gnome-shell/extensions/ ต้องตรงกับค่า uuid ใน metadata.json ทุกตัวอักษร">
+        <div class="quiz-prompt">1. ค่า <code>uuid</code> ใน <code>metadata.json</code> ต้องตรงกับสิ่งใดเพื่อให้ GNOME Shell โหลด extension ได้?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">ชื่อคลาสหลักในไฟล์ extension.js</button>
+          <button class="quiz-option">ชื่อไฟล์ CSS หลักของ extension</button>
+          <button class="quiz-option">ชื่อโฟลเดอร์ที่ติดตั้ง extension</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="GNOME Shell ตรวจ shell-version ตอนเริ่มโหลด หากเวอร์ชันไม่ตรง extension จะถูก block ไม่ให้เปิดใช้งาน">
+        <div class="quiz-prompt">2. หาก <code>shell-version</code> ใน <code>metadata.json</code> ระบุ <code>["48"]</code> แต่เครื่องรัน GNOME Shell 50 จะเกิดอะไรขึ้น?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">GNOME Shell จะ block ไม่ให้เปิด extension</button>
+          <button class="quiz-option">GNOME Shell จะโหลดเฉพาะ stylesheet.css</button>
+          <button class="quiz-option">GNOME Shell จะอัปเกรดไฟล์ให้เองอัตโนมัติ</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="stylesheet.css ของ extension มีผลกับทั้ง GNOME Shell การใช้ prefix .todo- ช่วยป้องกันการชนกับ class ของระบบ">
+        <div class="quiz-prompt">3. ทำไมทุก class ใน <code>extension/stylesheet.css</code> จึงขึ้นต้นด้วย <code>.todo-</code>?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพราะ St บังคับให้ทุก class ขึ้นต้นด้วยชื่อโปรเจกต์</button>
+          <button class="quiz-option">เพราะ CSS มีผลทั้ง Shell จึงต้องกันไม่ให้ชนกับระบบ</button>
+          <button class="quiz-option">เพราะช่วยให้โหลดไฟล์ CSS เร็วขึ้นกว่าปกติ</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="St CSS ไม่รองรับ var(), display: flex หรือ gap แต่รองรับ spacing, transition-duration และค่าสีตรง ๆ">
+        <div class="quiz-prompt">4. ข้อใดเป็น CSS property ที่ใช้งานได้จริงใน <code>stylesheet.css</code> ของ GNOME Shell (St)?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">display: flex; gap: 8px;</button>
+          <button class="quiz-option">color: var(--accent);</button>
+          <button class="quiz-option">spacing: 8px; transition-duration: 100ms;</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <button class="quiz-reset" type="button">ทำแบบฝึกหัดใหม่</button>
+    </div>
+
+    <h2>4. Primary Source &amp; ขั้นตอนถัดไป</h2>
+    <ul>
+      <li><strong>GJS Guide:</strong> <a href="https://gjs.guide/extensions/overview/anatomy.html" target="_blank" rel="noopener">Anatomy of an Extension</a> (เอกสารทางการเรื่องโครงสร้างไฟล์, <code>metadata.json</code>, และ <code>stylesheet.css</code>)</li>
+    </ul>
+
+    <div class="callout">
+      <strong>พร้อมไปต่อหรือยัง?</strong>
+      ลองทำ quiz ด้านบนให้ครบแล้วกลับมาบอกคะแนนหรือถามจุดที่สงสัยในแชทได้เลยครับ (เช่น เรื่อง <code>St.BoxLayout</code> หรือการผูก <code>style_class</code> ใน Task 5)
+    </div>
+
+    <nav class="footer-nav">
+      <a href="0003-atomic-storage-and-recovery.html">← Lesson 3: Atomic Storage</a>
+      <a href="../reference/0002-manifest-and-st-css-cheatsheet.html">เปิด Cheat Sheet 2 →</a>
+    </nav>
+  </main>
+</body>
+</html>

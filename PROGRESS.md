@@ -57,3 +57,4 @@
 - 2026-12-10 — สร้างสื่อการสอน `/teach` ใน `learning/` (MISSION, RESOURCES, NOTES, shared assets, Lesson 0001–0002, Reference 0001)
 - 2026-12-10 — จบ Task 3 [AI]: TDD red→green, `extension/core/storage.js` + `tests/storage.test.js` (23 passed, 0 failed)
 - 2026-12-10 — จบ Task 4 [AI]: สร้าง `extension/metadata.json` (GNOME 50) + `extension/stylesheet.css` (Variant C St CSS)
+- 2026-12-10 — เพิ่มสื่อการสอน `/teach` สำหรับ Task 4: `learning/lessons/0004-manifest-and-st-stylesheet.html` และ `learning/reference/0002-manifest-and-st-css-cheatsheet.html`

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cheat Sheet 0002: Extension Manifest &amp; St CSS</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Reference</strong>
+      <nav class="nav-links">
+        <a href="../lessons/0003-atomic-storage-and-recovery.html">Lesson 3</a>
+        <a href="../lessons/0004-manifest-and-st-stylesheet.html">Lesson 4</a>
+        <a href="0001-core-and-tdd-cheatsheet.html">Cheat Sheet 1</a>
+        <a href="0002-manifest-and-st-css-cheatsheet.html">Cheat Sheet 2</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Reference 0002 · Quick Cheat Sheet</div>
+    <h1>Extension Manifest (<code>metadata.json</code>) &amp; St CSS</h1>
+    <p class="lead">สรุปสั้นสำหรับเช็ก field ใน <code>metadata.json</code> และข้อจำกัดของ <code>stylesheet.css</code> ใน GNOME Shell 50+</p>
+
+    <h2>1. <code>metadata.json</code> Fields</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>สถานะ</th>
+          <th>คำอธิบายสั้น</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>uuid</code></td>
+          <td>บังคับ</td>
+          <td>รหัสเฉพาะของ extension — ต้องตรงกับชื่อโฟลเดอร์ติดตั้ง</td>
+        </tr>
+        <tr>
+          <td><code>name</code></td>
+          <td>บังคับ</td>
+          <td>ชื่อที่แสดงในแอป Extensions</td>
+        </tr>
+        <tr>
+          <td><code>shell-version</code></td>
+          <td>บังคับ</td>
+          <td>array ของ GNOME Shell major version เช่น <code>["50"]</code></td>
+        </tr>
+        <tr>
+          <td><code>description</code></td>
+          <td>แนะนำ</td>
+          <td>คำอธิบายสั้น ๆ ของ extension</td>
+        </tr>
+        <tr>
+          <td><code>version</code></td>
+          <td>Optional</td>
+          <td>เลขเวอร์ชันของ extension</td>
+        </tr>
+        <tr>
+          <td><code>url</code>, <code>gettext-domain</code></td>
+          <td>Optional</td>
+          <td>ลิงก์โปรเจกต์ และ domain สำหรับคำแปล (i18n)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. St CSS vs Web CSS</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>หมวด</th>
+          <th>ใช้ได้ใน St (<code>stylesheet.css</code>)</th>
+          <th>ห้ามใช้ (Web CSS เท่านั้น)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Layout &amp; Box</td>
+          <td><code>width</code>, <code>max-height</code>, <code>padding</code>, <code>margin</code>, <code>spacing</code></td>
+          <td><code>display: flex</code>, <code>display: grid</code>, <code>gap</code>, <code>calc()</code></td>
+        </tr>
+        <tr>
+          <td>Colors &amp; Border</td>
+          <td><code>color</code>, <code>background-color</code>, <code>border</code>, <code>border-radius: 3px</code></td>
+          <td><code>var(--...)</code>, <code>border-radius: 50%</code></td>
+        </tr>
+        <tr>
+          <td>Animation &amp; State</td>
+          <td><code>transition-duration</code>, <code>:hover</code>, <code>:focus</code>, <code>:active</code>, <code>:checked</code></td>
+          <td><code>@keyframes</code>, <code>::placeholder</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>3. Variant C Class Map (<code>extension/stylesheet.css</code>)</h2>
+    <p>ทุก class ใช้ prefix <code>.todo-</code> เพื่อกันชนกับ global scope ของ GNOME Shell และผูกกับ widget ผ่าน <code>style_class</code>:</p>
+    <ul>
+      <li><code>.todo-popover</code> — กรอบหลัก (<code>449px</code> × <code>max-height: 508px</code>)</li>
+      <li><code>.todo-header</code>, <code>.todo-title</code>, <code>.todo-total</code> — แถบหัวข้อและจำนวนรวม</li>
+      <li><code>.todo-overview</code>, <code>.todo-stat</code>, <code>.todo-stat-num-*</code> — แถบนับจำนวน 3 สถานะ</li>
+      <li><code>.todo-scroll</code>, <code>.todo-group</code>, <code>.todo-card</code>, <code>.todo-dot-*</code> — รายการงานแบบเลื่อนได้</li>
+      <li><code>.todo-composer</code>, <code>.todo-composer-box</code>, <code>.todo-btn-save</code> — ช่องเพิ่มงาน inline</li>
+      <li><code>.todo-footer</code>, <code>.todo-footer-new</code>, <code>.todo-kbd</code> — แถบปุ่มล่างและคีย์ลัด</li>
+      <li><code>.todo-banner</code>, <code>.todo-empty</code> — แบนเนอร์เตือนไฟล์เสีย และหน้าจอเมื่อไม่มีงาน</li>
+    </ul>
+
+    <nav class="footer-nav">
+      <a href="../lessons/0004-manifest-and-st-stylesheet.html">← กลับไป Lesson 4</a>
+      <a href="0001-core-and-tdd-cheatsheet.html">ดู Cheat Sheet 1</a>
+    </nav>
+  </main>
+</body>
+</html>

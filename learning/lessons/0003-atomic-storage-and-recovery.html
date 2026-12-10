@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 0003: Atomic Storage, Schema Versioning &amp; Corrupt Recovery</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+  <script defer src="../assets/quiz.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <strong>todo-extension · Learning</strong>
+      <nav class="nav-links">
+        <a href="0001-zero-dep-test-runner.html">Lesson 1: Test Runner</a>
+        <a href="0002-pure-core-patterns.html">Lesson 2: Pure Core</a>
+        <a href="0003-atomic-storage-and-recovery.html">Lesson 3: Atomic Storage</a>
+        <a href="0004-manifest-and-st-stylesheet.html">Lesson 4: Manifest &amp; CSS</a>
+        <a href="../reference/0001-core-and-tdd-cheatsheet.html">Cheat Sheet</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">Lesson 0003 · Task 3 (storage.js)</div>
+    <h1>3 แนวคิดจาก <code>storage.js</code>: Atomic Write, Schema Versioning และ Corrupt Recovery</h1>
+    <p class="lead">
+      ทำไมการเซฟไฟล์ JSON ธรรมดาถึงเสี่ยงข้อมูลพัง, วิธีออกแบบ schema ที่รองรับอนาคต, และวิธีป้องกันไม่ให้ GNOME Shell crash หรือเผลอเขียนทับไฟล์เสียของ user
+    </p>
+
+    <h2>1. Atomic Write ด้วย <code>GLib.file_set_contents</code></h2>
+    <p>
+      ถ้าเราเปิดไฟล์ <code>todos.json</code> แล้วเขียนทับตรง ๆ (truncate + write) หากไฟดับหรือโปรแกรม crash กลางคัน ไฟล์จะถูกเขียนค้างไว้ครึ่งเดียวและกลายเป็น JSON ที่พังทันที
+    </p>
+    <div class="diagram">Naive Overwrite:  เปิด todos.json → ลบของเดิม → เขียนใหม่... [CRASH!] → ไฟล์พังครึ่งเดียว
+
+Atomic Write:     เขียนลง temp file (todos.json.XXXXXX) ในโฟลเดอร์เดียวกัน
+                  → เขียนครบ 100% แล้วค่อย rename ทับ todos.json ในคำสั่งเดียว</div>
+    <p>
+      ใน <code>extension/core/storage.js</code> เราใช้ <code>GLib.file_set_contents</code> ซึ่งทำ atomic write ให้โดยอัตโนมัติ พร้อมสร้างโฟลเดอร์ตามมาตรฐาน XDG (<code>~/.local/share/simple-todo/todos.json</code>) ด้วยสิทธิ์ <code>0o700</code>:
+    </p>
+    <pre><code>// จาก extension/core/storage.js
+export function saveStoreAtomic(filePath, store, options = {}) {
+    try {
+        const parentDir = GLib.path_get_dirname(filePath);
+        if (GLib.mkdir_with_parents(parentDir, 0o700) !== 0)
+            return { ok: false, error: `Failed to create directory: ${parentDir}` };
+
+        if (options?.backupCorrupt === true)
+            backupCorruptFile(filePath, options.timestamp);
+
+        GLib.file_set_contents(filePath, serializeStore(store));
+        return { ok: true };
+    } catch (err) {
+        return { ok: false, error: err?.message || String(err) };
+    }
+}</code></pre>
+
+    <h2>2. Schema Versioning &amp; Forward Compatibility</h2>
+    <p>
+      ใน <code>parseStore(jsonText)</code> เราตรวจ <code>data.version</code> ก่อนเป็นอันดับแรก และแยกผลลัพธ์เป็น 2 สถานะชัดเจน:
+    </p>
+    <ul>
+      <li><code>'unsupported_version'</code> — JSON ถูกต้อง แต่ <code>version !== 1</code> (เช่น เปิดไฟล์จากเวอร์ชันใหม่กว่า)</li>
+      <li><code>'corrupt'</code> — JSON พัง หรือโครงสร้างไม่ตรง schema (เช่น <code>items</code> ไม่ใช่ array หรือ <code>status</code> นอก enum)</li>
+    </ul>
+    <p>
+      ที่สำคัญคือหลัก <strong>Forward Compatibility</strong>: เราตรวจเฉพาะ field ที่ Slice 001 ต้องการ (<code>id</code>, <code>title</code>, <code>status</code>, <code>priority</code>, <code>createdAt</code>) แล้วคืน object <code>data</code> เดิมกลับไปทั้งก้อน โดยไม่ตัด field ของอนาคต (เช่น <code>subtasks</code> ใน Slice 004) ทิ้ง:
+    </p>
+    <pre><code>// จาก extension/core/storage.js (parseStore)
+if (data.version !== SCHEMA_VERSION) {
+    return {
+        ok: false,
+        status: 'unsupported_version',
+        store: createEmptyStore(),
+        error: `Unsupported schema version: ${data.version}`,
+    };
+}
+// ... validate required fields on each item ...
+return { ok: true, status: 'loaded', store: data };</code></pre>
+    <pre><code>// จาก tests/storage.test.js — ทดสอบว่า extra fields ยังอยู่ครบ
+const futureStore = {
+    version: 1,
+    futureRootFlag: true,
+    items: [{
+        id: 'id-1', title: 'Parent task', status: 'todo',
+        priority: 'medium', createdAt: '2026-12-10T00:00:00.000Z',
+        subtasks: [{ id: 's1', title: 'Sub', done: false }],
+    }],
+};</code></pre>
+
+    <h2>3. Non-Throwing Recovery &amp; Corrupt File Backup</h2>
+    <p>
+      <code>loadStore</code> และ <code>parseStore</code> จะ<strong>ไม่ <code>throw</code></strong> ออกไปถึง UI แต่คืน <code>LoadResult</code> 4 สถานะ (<code>'loaded' | 'empty' | 'corrupt' | 'unsupported_version'</code>) และใช้ <code>new TextDecoder('utf-8', { fatal: true })</code> เพื่อจับไฟล์ที่ byte เสียตั้งแต่ตอน decode
+    </p>
+    <p>
+      กฎเหล็กคือ <strong>ห้ามทำข้อมูลเดิมหาย</strong>: ตอนอ่านเจอไฟล์เสีย <code>loadStore</code> จะไม่แตะไฟล์บนดิสก์เลย แต่เมื่อผู้ใช้ตัดสินใจสร้างงานใหม่และบันทึก (<code>{ backupCorrupt: true }</code>) ระบบจะย้ายไฟล์เดิมไปเก็บเป็น <code>.corrupt.&lt;ts&gt;.bak</code> ก่อนเขียนทับ:
+    </p>
+    <pre><code>// จาก extension/core/storage.js
+export function backupCorruptFile(filePath, timestamp) {
+    if (!GLib.file_test(filePath, GLib.FileTest.EXISTS))
+        return null;
+
+    const ts = timestamp !== undefined && timestamp !== null
+        ? String(timestamp)
+        : new Date().toISOString().replace(/[:.]/g, '-');
+    const backupPath = `${filePath}.corrupt.${ts}.bak`;
+
+    Gio.File.new_for_path(filePath).move(
+        Gio.File.new_for_path(backupPath),
+        Gio.FileCopyFlags.OVERWRITE,
+        null,
+        null
+    );
+    return backupPath;
+}</code></pre>
+
+    <div class="callout callout-tip">
+      <strong>Test Isolation ใน <code>tests/storage.test.js</code></strong>
+      ทุก test ที่แตะไฟล์จริงจะรันผ่าน helper <code>withTempDir(fn)</code> ที่สร้างโฟลเดอร์ชั่วคราวใน <code>/tmp/simple-todo-test-...</code> และลบออกในบล็อก <code>finally</code> เสมอ ทำให้ไม่ไปยุ่งกับ <code>~/.local/share/simple-todo/</code> ของเครื่องจริง
+    </div>
+
+    <h2>4. ทดสอบความเข้าใจ (Predict &amp; Retrieve)</h2>
+    <div class="quiz-box" data-quiz>
+      <div class="quiz-header">
+        <strong>แบบฝึกหัดทบทวน (4 ข้อ)</strong>
+        <span class="quiz-score">คะแนน: 0 / 4</span>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="GLib.file_set_contents เขียนลง temp file ในโฟลเดอร์เดียวกันให้ครบก่อน แล้วค่อย rename ทับไฟล์จริงแบบ atomic">
+        <div class="quiz-prompt">1. ทำไม <code>GLib.file_set_contents</code> จึงช่วยป้องกันไฟล์เสียเมื่อระบบดับกลางคันได้?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">เพราะบีบอัดข้อมูลเป็นไบนารีก่อนเขียนลงดิสก์</button>
+          <button class="quiz-option">เพราะเขียนลง temp file ให้ครบแล้วค่อย rename ทับ</button>
+          <button class="quiz-option">เพราะเก็บสำเนาข้อมูลไว้ในหน่วยความจำของ GNOME Shell</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="2" data-explanation="เมื่อ JSON ถูกต้องแต่ version !== 1 จะคืน status: 'unsupported_version' เพื่อแยกจากไฟล์ที่โครงสร้างพัง ('corrupt')">
+        <div class="quiz-prompt">2. หาก <code>parseStore</code> อ่าน JSON ที่มี <code>{ "version": 99, "items": [] }</code> จะคืน <code>status</code> ใด?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">คืนค่า status เป็น 'corrupt' พร้อมโยน Error</button>
+          <button class="quiz-option">คืนค่า status เป็น 'empty' แล้วล้าง items ทิ้ง</button>
+          <button class="quiz-option">คืนค่า status เป็น 'unsupported_version' โดยไม่ throw</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="0" data-explanation="Forward compatibility: parseStore ตรวจเฉพาะ field ที่จำเป็นของ v1 แล้วคืน object เดิมทั้งก้อน จึงไม่ลบ subtasks ทิ้ง">
+        <div class="quiz-prompt">3. ถ้า item ในไฟล์ JSON มี field เพิ่มเติมชื่อ <code>subtasks: []</code> ผลลัพธ์จาก <code>parseStore</code> จะเป็นอย่างไร?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">โหลดผ่านและคง field subtasks ไว้ครบเหมือนเดิม</button>
+          <button class="quiz-option">โหลดผ่านแต่ตัด field subtasks ทิ้งอัตโนมัติ</button>
+          <button class="quiz-option">ปฏิเสธทั้งไฟล์และคืน status เป็น 'corrupt'</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <div class="quiz-question" data-answer="1" data-explanation="loadStore จะไม่แก้ไฟล์เดิมบนดิสก์ แต่เมื่อบันทึกใหม่ด้วย backupCorrupt: true จะย้ายไฟล์เดิมไปเป็น .bak ก่อน">
+        <div class="quiz-prompt">4. เมื่อ <code>loadStore</code> อ่านเจอไฟล์ JSON ที่เสีย จะเกิดอะไรขึ้นกับไฟล์เดิมบนดิสก์?</div>
+        <div class="quiz-options">
+          <button class="quiz-option">ถูกลบออกทันทีเพื่อสร้างไฟล์เปล่าใหม่</button>
+          <button class="quiz-option">ไม่ถูกแก้ไขจนกว่าจะเซฟใหม่พร้อม backupCorrupt</button>
+          <button class="quiz-option">ถูกเขียนทับด้วยค่า createEmptyStore() ทันที</button>
+        </div>
+        <div class="quiz-feedback"></div>
+      </div>
+
+      <button class="quiz-reset" type="button">ทำแบบฝึกหัดใหม่</button>
+    </div>
+
+    <h2>5. Primary Sources &amp; ขั้นตอนถัดไป</h2>
+    <ul>
+      <li><strong>GLib Reference:</strong> <a href="https://docs.gtk.org/glib/func.file_set_contents.html" target="_blank" rel="noopener">g_file_set_contents</a> (อธิบายกลไก atomic write ผ่าน temp file + rename)</li>
+      <li><strong>XDG Spec:</strong> <a href="https://specifications.freedesktop.org/basedir-spec/latest/" target="_blank" rel="noopener">XDG Base Directory Specification</a> (มาตรฐานตำแหน่งเก็บ data ของแอปบน Linux)</li>
+      <li><strong>MDN Web Docs:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder" target="_blank" rel="noopener">TextDecoder</a> (การใช้ option <code>{ fatal: true }</code> เพื่อตรวจจับ byte UTF-8 ที่เสีย)</li>
+    </ul>
+
+    <div class="callout">
+      <strong>พร้อมไปต่อหรือยัง?</strong>
+      ลองทำ quiz ด้านบนให้ครบแล้วกลับมาบอกผลในแชทนะครับ — หรือถ้ามีจุดไหนอยากเจาะลึก (เช่น สิทธิ์ <code>0o700</code> หรือ <code>Gio.File.move</code>) ถามได้เลย!
+    </div>
+
+    <nav class="footer-nav">
+      <a href="0002-pure-core-patterns.html">← Lesson 2: Pure Core Patterns</a>
+      <a href="0004-manifest-and-st-stylesheet.html">Lesson 4: Manifest &amp; St CSS →</a>
+    </nav>
+  </main>
+</body>
+</html>

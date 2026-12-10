@@ -13,6 +13,7 @@
       <nav class="nav-links">
         <a href="../lessons/0001-zero-dep-test-runner.html">Lesson 1: Test Runner</a>
         <a href="../lessons/0002-pure-core-patterns.html">Lesson 2: Pure Core</a>
+        <a href="../lessons/0003-atomic-storage-and-recovery.html">Lesson 3: Atomic Storage</a>
         <a href="0001-core-and-tdd-cheatsheet.html">Cheat Sheet</a>
       </nav>
     </div>
@@ -98,9 +99,46 @@
       </tbody>
     </table>
 
+    <h2>5. Versioned Atomic Storage &amp; Corrupt Recovery (<code>storage.js</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th><code>LoadResult.status</code></th>
+          <th><code>ok</code></th>
+          <th>ความหมาย &amp; การรับมือ</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>'empty'</code></td>
+          <td><code>true</code></td>
+          <td>ยังไม่มีไฟล์บนดิสก์ — ใช้ <code>createEmptyStore()</code></td>
+        </tr>
+        <tr>
+          <td><code>'loaded'</code></td>
+          <td><code>true</code></td>
+          <td>อ่านและ validate <code>version === 1</code> ผ่าน (คง extra fields ไว้)</td>
+        </tr>
+        <tr>
+          <td><code>'corrupt'</code></td>
+          <td><code>false</code></td>
+          <td>JSON พัง หรือ schema ผิด — ไม่ทับไฟล์เดิม, แจ้งเตือน UI</td>
+        </tr>
+        <tr>
+          <td><code>'unsupported_version'</code></td>
+          <td><code>false</code></td>
+          <td>JSON ถูกต้องแต่ <code>version !== 1</code> — แยกจาก corrupt เพื่อไม่เขียนทับมั่ว</td>
+        </tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Atomic write:</strong> <code>saveStoreAtomic</code> สร้างโฟลเดอร์ (<code>0o700</code>) และเขียนผ่าน <code>GLib.file_set_contents</code> (temp file + rename)</li>
+      <li><strong>Corrupt backup:</strong> ส่ง <code>{ backupCorrupt: true }</code> เมื่อบันทึกทับครั้งแรก เพื่อย้ายไฟล์เดิมไป <code>.corrupt.&lt;ts&gt;.bak</code></li>
+    </ul>
+
     <nav class="footer-nav">
-      <a href="../lessons/0001-zero-dep-test-runner.html">← Lesson 1: Test Runner</a>
-      <a href="../lessons/0002-pure-core-patterns.html">Lesson 2: Pure Core →</a>
+      <a href="../lessons/0002-pure-core-patterns.html">← Lesson 2: Pure Core</a>
+      <a href="../lessons/0003-atomic-storage-and-recovery.html">Lesson 3: Atomic Storage →</a>
     </nav>
   </main>
 </body>
