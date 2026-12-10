@@ -4,9 +4,19 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft
+**Status**: Approved
 
 **Input**: User description: "Slice 001 จาก PRD.md — Top-bar panel indicator ด้านขวา, แสดงรายการ To-Do แบบจัดกลุ่มตาม status, สร้าง To-Do card ใหม่ด้วยปุ่ม New หรือปุ่มลัด n, และบันทึกข้อมูลลงเครื่อง (D9: ทำ prototype ใหม่ให้เข้ากับ GNOME extension ภายหลัง)"
+
+## Clarifications
+
+### Session 2026-12-10
+
+- Q: ชุด status ของ To-Do card ควรมีสถานะอะไรบ้าง (เรียงตามลำดับการแสดงผล) และสถานะเริ่มต้นของ card ที่สร้างใหม่ควรเป็นตัวไหน? → A: 3 สถานะเรียงตามลำดับ `To Do` → `In Progress` → `Done` โดย card ที่สร้างใหม่เข้ากลุ่ม `To Do`
+- Q: ระดับ `priority` ของ `TodoItem` ควรมีกี่ระดับ ค่าเริ่มต้นตอนสร้าง card ใหม่ควรเป็นอะไร และควรแสดงบน card ใน Slice 001 เลยไหม? → A: 3 ระดับ (`low`, `medium`, `high`) ค่าเริ่มต้น `medium` โดยเก็บลงข้อมูลแต่ยังไม่แสดงบน card ใน Slice 001
+- Q: เมื่อมี To-Do card อย่างน้อย 1 รายการแล้ว กลุ่ม status ที่ยังไม่มีงานอยู่เลยควรแสดงใน dropdown menu อย่างไร? → A: ซ่อนกลุ่มที่ว่าง แสดงเฉพาะกลุ่มที่มี To-Do card อย่างน้อย 1 รายการ (และแสดง empty state เมื่อทุกกลุ่มว่าง)
+- Q: เมื่อสร้าง To-Do card ใหม่เสร็จแล้ว ควรแทรก card ใหม่ไว้ตำแหน่งไหนภายในกลุ่ม `To Do`? → A: วางไว้บนสุดของกลุ่ม `To Do` (newest first)
+- Q: ตัว To-Do indicator ที่แสดงอยู่บนด้านขวาของ desktop top bar ควรแสดงอะไรบ้าง? → A: แสดงเฉพาะไอคอนอย่างเดียว (ไม่มีตัวเลข badge)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -74,13 +84,13 @@
 
 ### Functional Requirements
 
-- **FR-001**: System MUST แสดง To-Do indicator บนด้านขวาของ desktop top bar เมื่อ extension ถูกเปิดใช้งาน
+- **FR-001**: System MUST แสดง To-Do indicator แบบไอคอนอย่างเดียว (ไม่มีตัวเลข badge) บนด้านขวาของ desktop top bar เมื่อ extension ถูกเปิดใช้งาน
 - **FR-002**: Users MUST สามารถคลิกที่ indicator เพื่อเปิดและปิด dropdown menu โดยไม่ต้องเปิดหน้าต่างแอปพลิเคชันแยก
-- **FR-003**: System MUST แสดงรายการ To-Do card โดยจัดกลุ่มตาม status เป็นค่าเริ่มต้น และแสดง title ของแต่ละ card อย่างชัดเจน
+- **FR-003**: System MUST แสดงรายการ To-Do card โดยจัดกลุ่มตาม status เรียงลำดับ `To Do` → `In Progress` → `Done` เป็นค่าเริ่มต้น, ซ่อนกลุ่ม status ที่ยังไม่มีรายการ (แสดงเฉพาะกลุ่มที่มีอย่างน้อย 1 card), และแสดง title ของแต่ละ card อย่างชัดเจน
 - **FR-004**: System MUST แสดง empty state ที่เข้าใจง่ายเมื่อยังไม่มีรายการ To-Do
 - **FR-005**: Users MUST สามารถเริ่มสร้าง To-Do card ใหม่ได้ทั้งจากการคลิกปุ่ม `New` และจากการกดคีย์ลัด `n` ขณะที่ dropdown menu เปิดอยู่และไม่ได้อยู่ในช่องพิมพ์ข้อความ
 - **FR-006**: System MUST รับ title สำหรับ To-Do card ใหม่, ตัดช่องว่างหัวท้าย (trim), และปฏิเสธการสร้างหาก title ว่างเปล่า
-- **FR-007**: System MUST เพิ่ม To-Do card ที่สร้างใหม่เข้าสู่กลุ่ม status เริ่มต้นและแสดงผลใน dropdown menu ทันที
+- **FR-007**: System MUST เพิ่ม To-Do card ที่สร้างใหม่ไว้บนสุดของกลุ่ม status เริ่มต้น (`To Do`, newest first) ด้วยค่า `priority` เริ่มต้น `medium` (ไม่แสดง badge priority บน card ใน slice นี้) และแสดงผลใน dropdown menu ทันที
 - **FR-008**: Users MUST สามารถยกเลิกการสร้าง To-Do card ที่ยังไม่ยืนยันได้โดยไม่เพิ่มรายการใหม่
 - **FR-009**: System MUST บันทึกรายการ To-Do ลงในเครื่องโดยอัตโนมัติทันทีที่มีการสร้างใหม่ และโหลดกลับมาแสดงผลได้ครบถ้วนเมื่อเปิด session ใหม่
 - **FR-010**: System MUST จัดการกรณีไม่มีไฟล์ข้อมูลเดิมหรือไฟล์ข้อมูลเสียหายอย่างปลอดภัย โดยไม่ทำให้ desktop crash และไม่เขียนทับไฟล์เสียหายโดยไม่สำรอง
@@ -88,8 +98,8 @@
 
 ### Key Entities *(include if feature involves data)*
 
-- **TodoItem**: แทนงาน 1 รายการใน To-Do list; มีคุณสมบัติหลัก ได้แก่ unique identifier, title (ข้อความไม่ว่าง), status (กลุ่มสถานะปัจจุบัน), priority (ระดับความสำคัญ — ใช้ค่าเริ่มต้นใน slice นี้), created timestamp, และลำดับการแสดงผลภายในกลุ่ม
-- **StatusGroup**: แทนกลุ่มสถานะที่ใช้จัดหมวดหมู่ `TodoItem` ในหน้าแสดงผล (เช่น กลุ่มเริ่มต้นสำหรับงานใหม่, กลุ่มกำลังทำ, กลุ่มเสร็จแล้ว); มีชื่อแสดงผลและลำดับกลุ่มที่แน่นอน
+- **TodoItem**: แทนงาน 1 รายการใน To-Do list; มีคุณสมบัติหลัก ได้แก่ unique identifier, title (ข้อความไม่ว่าง), status (`To Do` | `In Progress` | `Done`), priority (`low` | `medium` | `high`, ค่าเริ่มต้น `medium` และยังไม่แสดงบน card ใน slice นี้), created timestamp, และลำดับการแสดงผลภายในกลุ่ม
+- **StatusGroup**: แทนกลุ่มสถานะที่ใช้จัดหมวดหมู่ `TodoItem` ในหน้าแสดงผล ประกอบด้วย 3 กลุ่มเรียงตามลำดับที่แน่นอนคือ `To Do` (กลุ่มเริ่มต้นสำหรับงานใหม่), `In Progress`, และ `Done`
 
 ## Success Criteria *(mandatory)*
 
@@ -102,8 +112,6 @@
 
 ## Assumptions
 
-- **Default Status Set**: ใช้ชุด status พื้นฐานเป็นค่าเริ่มต้น (`To Do`, `In Progress`, `Done`) โดย card ที่สร้างใหม่จะถูกจัดอยู่ใน status เริ่มต้น (`To Do`) — รายละเอียดชื่อ/จำนวน status และการแสดงกลุ่มที่ว่างจะยืนยันอีกครั้งในขั้นตอน `/speckit-clarify` (ตาม D8)
-- **Priority at Creation**: ใน Slice 001 ให้ card ใหม่ได้รับค่า priority เริ่มต้นอัตโนมัติ (การเลือก/แก้ไข priority จะยืนยันใน `/speckit-clarify` หรืออยู่ใน Slice 002)
 - **Visual Reference (D9)**: จะออกแบบและสร้าง prototype ใหม่ให้เข้ากับ GNOME Shell extension ภายหลังแล้วอัปเดต `PROTOTYPE.html`; Spec นี้จึงไม่ยึด layout ตายตัวจาก `PROTOTYPE.html` เดิม
 - **Scope Boundaries**: การแก้ไข/ลบ card และ undo อยู่ใน Slice 002 (`002-edit-delete-undo`); การเปลี่ยน status ด้วย checkbox, คีย์ ↑/↓, และ drag อยู่ใน Slice 003 (`003-status-move`); sub-task อยู่ใน Slice 004 (`004-subtasks`); CLI / AI agent access อยู่ใน Slice 005 (`005-agent-cli`); image และ file attachment อยู่นอก scope ของโปรเจกต์
 - **Target User**: ผู้ใช้งานเดี่ยวบน desktop (single local user) ไม่ต้องมีระบบ login หรือ cloud sync

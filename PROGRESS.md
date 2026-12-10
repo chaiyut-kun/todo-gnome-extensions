@@ -5,7 +5,7 @@
 ## Now
 - **Slice:** 001-panel-indicator-create-list
 - **Branch:** 001-panel-indicator-create-list
-- **Step:** specify เสร็จ → ถัดไป: `/speckit-clarify`
+- **Step:** Gate 1 (approve spec) เสร็จ → ถัดไป: `/teach` (GNOME Shell extension / GJS ESM) + UI Prototype ก่อน `/speckit-plan`
 - **Task:** —
 - **Blocked / รอ decision:** —
 
@@ -19,7 +19,7 @@
 
 | Slice | specify | clarify | checklist | Gate1 | plan | impl-plan | analyze | Gate2 | implement | converge | Gate3/PR | merged |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 001-panel-indicator-create-list | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 002-edit-delete-undo | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -44,3 +44,6 @@
 - 2026-12-10 — สร้าง docs/PLAYBOOK.md (reusable template สำหรับ init โปรเจกต์ถัดไป)
 - 2026-12-10 — สร้าง .specify/memory/constitution.md v1.0.0
 - 2026-12-10 — จบ /speckit-specify สำหรับ 001-panel-indicator-create-list (D9: ทำ prototype ใหม่ให้เข้ากับ GNOME extension ภายหลัง)
+- 2026-12-10 — จบ /speckit-clarify สำหรับ 001-panel-indicator-create-list (status 3 กลุ่ม, priority 3 ระดับ, ซ่อนกลุ่มว่าง, newest first, icon-only indicator)
+- 2026-12-10 — จบ /speckit-checklist สำหรับ 001-panel-indicator-create-list (สร้าง checklists/spec-review.md 24 ข้อ รอ review ก่อน Gate 1)
+- 2026-12-10 — ผ่าน Gate 1 (approve spec) สำหรับ 001-panel-indicator-create-list
