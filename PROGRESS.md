@@ -3,9 +3,9 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** 001-panel-indicator-create-list
-- **Branch:** 001-panel-indicator-create-list
-- **Step:** `Gate 3 (PR)` — ผ่าน Gate 3 (`code-review` approved) → ถัดไป: setup GitHub remote + push + สร้าง PR
+- **Slice:** 001-panel-indicator-create-list (merged)
+- **Branch:** main
+- **Step:** `retro` — merge `001-panel-indicator-create-list` เข้า `main` แล้ว → ถัดไป: อัปเดต GLOSSARY / ADR / learning + `/understand` (incremental) แล้วเริ่ม `002-edit-delete-undo`
 - **Task:** Task 1 ✅ → Task 2 ✅ → Task 3 ✅ → Task 4 ✅ → Task 5 ✅
 - **Blocked / รอ decision:** —
 
@@ -19,7 +19,7 @@
 
 | Slice | specify | clarify | checklist | Gate1 | plan | impl-plan | analyze | Gate2 | implement | converge | Gate3/PR | merged |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ |
+| 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 002-edit-delete-undo | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -64,3 +64,4 @@
 - 2026-12-10 — จบ /speckit-converge สำหรับ 001-panel-indicator-create-list: ✅ Converged (0 findings; 23/23 core tests pass, Constitution I–V pass)
 - 2026-12-10 — จบ /understand-diff (base: main, 42 files changed; 31 indexed nodes + 24 unindexed files เนื่องจาก graph อยู่ที่ d7e1555) → เขียน .ua/diff-overlay.json พร้อมเข้า Gate 3
 - 2026-12-10 — ผ่าน Gate 3 (code-review 2 แกน + แก้ findings ใน 0883e32 และ re-check ผ่าน, user approve แล้ว) → รอ setup GitHub remote + สร้าง PR
+- 2026-12-10 — Merge branch 001-panel-indicator-create-list เข้า main แบบ local (ข้าม GitHub PR ตาม user) และลบ branch เดิม; 23/23 core tests ผ่าน
