@@ -133,14 +133,12 @@ export class TodoIndicator extends PanelMenu.Button {
         this._bannerBody = new St.Label({
             style_class: 'todo-banner-body',
         });
-        this._bannerBody.clutter_text.line_wrap = true;
-        this._bannerBody.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-        this._bannerBody.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        this._enableLabelWrap(this._bannerBody);
         bannerTextCol.add_child(this._bannerTitle);
         bannerTextCol.add_child(this._bannerBody);
         this._bannerBox.add_child(bannerTextCol);
 
-        const dismissBtn = new St.Button({
+        this._dismissBtn = new St.Button({
             style_class: 'todo-banner-dismiss',
             child: new St.Icon({
                 icon_name: 'window-close-symbolic',
@@ -148,11 +146,11 @@ export class TodoIndicator extends PanelMenu.Button {
             }),
             y_align: Clutter.ActorAlign.START,
         });
-        dismissBtn.connect('clicked', () => {
+        this._dismissBtn.connectObject('clicked', () => {
             this._banner = null;
             this._updateBanner();
-        });
-        this._bannerBox.add_child(dismissBtn);
+        }, this);
+        this._bannerBox.add_child(this._dismissBtn);
         this._rootBox.add_child(this._bannerBox);
 
         // Scroll Region
@@ -200,20 +198,20 @@ export class TodoIndicator extends PanelMenu.Button {
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        const cancelBtn = new St.Button({
+        this._cancelBtn = new St.Button({
             label: 'Cancel',
             style_class: 'todo-btn-cancel',
         });
-        cancelBtn.connect('clicked', () => this._closeComposer());
-        const saveBtn = new St.Button({
+        this._cancelBtn.connectObject('clicked', () => this._closeComposer(), this);
+        this._saveBtn = new St.Button({
             label: 'Save',
             style_class: 'todo-btn-save',
         });
-        saveBtn.connect('clicked', () => this._submitComposer());
+        this._saveBtn.connectObject('clicked', () => this._submitComposer(), this);
 
         composerFooter.add_child(this._composerHint);
-        composerFooter.add_child(cancelBtn);
-        composerFooter.add_child(saveBtn);
+        composerFooter.add_child(this._cancelBtn);
+        composerFooter.add_child(this._saveBtn);
         this._composerBox.add_child(composerFooter);
         this._composerWrap.add_child(this._composerBox);
         this._rootBox.add_child(this._composerWrap);
@@ -223,25 +221,11 @@ export class TodoIndicator extends PanelMenu.Button {
             style_class: 'todo-footer',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        const newBtnContent = new St.BoxLayout({
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        newBtnContent.add_child(new St.Icon({
-            icon_name: 'list-add-symbolic',
-            icon_size: 14,
-        }));
-        newBtnContent.add_child(new St.Label({
-            text: 'New task',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        const newBtn = new St.Button({
-            style_class: 'todo-footer-new',
-            child: newBtnContent,
+        this._newBtn = this._createNewTaskButton('todo-footer-new', {
             x_expand: true,
             x_align: Clutter.ActorAlign.START,
         });
-        newBtn.connect('clicked', () => this._openComposer());
-        footer.add_child(newBtn);
+        footer.add_child(this._newBtn);
 
         const hints = new St.BoxLayout({
             style_class: 'todo-footer-hints',
@@ -296,7 +280,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return Clutter.EVENT_STOP;
         }
 
-        if (!this._composerOpen && symbol === Clutter.KEY_n) {
+        if (!this._composerOpen && (symbol === Clutter.KEY_n || symbol === Clutter.KEY_N)) {
             const mods = event.get_state();
             const hasModifier = (mods & (
                 Clutter.ModifierType.CONTROL_MASK |
@@ -453,9 +437,7 @@ export class TodoIndicator extends PanelMenu.Button {
                     style_class: 'todo-card-title',
                     x_expand: true,
                 });
-                titleLabel.clutter_text.line_wrap = true;
-                titleLabel.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-                titleLabel.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+                this._enableLabelWrap(titleLabel);
                 card.add_child(titleLabel);
 
                 groupBox.add_child(card);
@@ -493,32 +475,49 @@ export class TodoIndicator extends PanelMenu.Button {
             x_align: Clutter.ActorAlign.CENTER,
         }));
 
-        const ctaContent = new St.BoxLayout({
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        ctaContent.add_child(new St.Icon({
-            icon_name: 'list-add-symbolic',
-            icon_size: 14,
-        }));
-        ctaContent.add_child(new St.Label({
-            text: 'New task',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        const ctaBtn = new St.Button({
-            style_class: 'todo-empty-cta',
-            child: ctaContent,
+        const ctaBtn = this._createNewTaskButton('todo-empty-cta', {
             x_align: Clutter.ActorAlign.CENTER,
         });
-        ctaBtn.connect('clicked', () => this._openComposer());
         empty.add_child(ctaBtn);
 
         return empty;
+    }
+
+    _enableLabelWrap(label) {
+        label.clutter_text.line_wrap = true;
+        label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+    }
+
+    _createNewTaskButton(styleClass, extraProps = {}) {
+        const content = new St.BoxLayout({
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        content.add_child(new St.Icon({
+            icon_name: 'list-add-symbolic',
+            icon_size: 14,
+        }));
+        content.add_child(new St.Label({
+            text: 'New task',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const btn = new St.Button({
+            style_class: styleClass,
+            child: content,
+            ...extraProps,
+        });
+        btn.connectObject('clicked', () => this._openComposer(), this);
+        return btn;
     }
 
     _onDestroy() {
         this.menu?.disconnectObject(this);
         this.menu?.actor?.disconnectObject(this);
         this._entry?.clutter_text?.disconnectObject(this);
+        this._dismissBtn?.disconnectObject(this);
+        this._cancelBtn?.disconnectObject(this);
+        this._saveBtn?.disconnectObject(this);
+        this._newBtn?.disconnectObject(this);
         this._store = null;
         this._banner = null;
         super._onDestroy();
