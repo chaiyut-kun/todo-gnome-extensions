@@ -62,7 +62,7 @@ extension/
 │   └── undoStack.js     # Unchanged (not touched by status moves)
 ├── ui/
 │   └── todoIndicator.js # Add checkbox, hover ↑/↓ buttons, Done styling, pointer-threshold DnD
-└── stylesheet.css       # Add styles for checkbox, ↑/↓ buttons, Done card, drop targets, drag ghost
+└── stylesheet.css       # Widen popover (+20% to 539px), scale typography (+4px), and add Slice 003 styles
 
 tests/
 └── todoModel.test.js    # Add unit tests for toggleTodoDone, stepTodoStatus, moveTodo, groupTodosByStatus

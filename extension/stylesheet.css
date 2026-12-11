@@ -1,7 +1,7 @@
 /* Simple To-Do GNOME Shell Extension — Variant C (Overview + Footer Dock) */
 
 .todo-popover {
-    width: 449px;
+    width: 539px;
     max-height: 508px;
 }
 
@@ -12,13 +12,13 @@
 }
 
 .todo-title {
-    font-size: 15px;
+    font-size: 19px;
     font-weight: 700;
     color: #f2f1ee;
 }
 
 .todo-total {
-    font-size: 11px;
+    font-size: 15px;
     font-weight: 500;
     color: #8e8c86;
 }
@@ -41,7 +41,7 @@
 }
 
 .todo-stat-num {
-    font-size: 17px;
+    font-size: 21px;
     font-weight: 700;
 }
 
@@ -62,7 +62,7 @@
 }
 
 .todo-stat-label {
-    font-size: 9px;
+    font-size: 13px;
     font-weight: 700;
     color: #908e88;
 }
@@ -84,7 +84,7 @@
 }
 
 .todo-group-title {
-    font-size: 9.5px;
+    font-size: 13.5px;
     font-weight: 800;
     color: #8a8882;
 }
@@ -95,7 +95,7 @@
 }
 
 .todo-group-count {
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 700;
     color: #6f6d68;
 }
@@ -116,7 +116,7 @@
     padding: 4px 6px;
     border-radius: 6px;
     color: #e9e8e4;
-    font-size: 13px;
+    font-size: 17px;
 }
 
 .todo-card-body:hover {
@@ -140,7 +140,7 @@
     width: 4px;
     height: 14px;
     border-radius: 2px;
-    margin-top: 2px;
+    margin-top: 4px;
 }
 
 .todo-priority-low {
@@ -156,7 +156,7 @@
 }
 
 .todo-priority-tooltip {
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 600;
     color: #dedcd7;
     background-color: rgba(28, 28, 31, 0.92);
@@ -190,7 +190,7 @@
     border-width: 0;
     background-color: transparent;
     color: #f2f1ee;
-    font-size: 13px;
+    font-size: 17px;
 }
 
 .todo-priority-picker {
@@ -200,7 +200,7 @@
 .todo-priority-btn {
     padding: 2px 8px;
     border-radius: 6px;
-    font-size: 11px;
+    font-size: 15px;
     font-weight: 600;
     color: #a5a39d;
     background-color: rgba(255, 255, 255, 0.04);
@@ -238,7 +238,7 @@
 }
 
 .todo-edit-hint {
-    font-size: 10px;
+    font-size: 14px;
     color: #777570;
 }
 
@@ -255,12 +255,12 @@
 }
 
 .todo-undo-text {
-    font-size: 11.5px;
+    font-size: 15.5px;
     color: #dedcd7;
 }
 
 .todo-undo-count {
-    font-size: 10.5px;
+    font-size: 14.5px;
     font-weight: 700;
     color: #9a9892;
 }
@@ -268,7 +268,7 @@
 .todo-undo-btn {
     padding: 2px 8px;
     border-radius: 6px;
-    font-size: 11.5px;
+    font-size: 15.5px;
     font-weight: 600;
     color: #62a0ea;
     background-color: rgba(98, 160, 234, 0.14);
@@ -282,7 +282,7 @@
 .todo-dot {
     width: 6px;
     height: 6px;
-    margin-top: 5px;
+    margin-top: 7px;
     border-radius: 3px;
 }
 
@@ -300,7 +300,7 @@
 
 .todo-card-title {
     color: #e9e8e4;
-    font-size: 13px;
+    font-size: 17px;
 }
 
 /* Inline Composer */
@@ -333,7 +333,7 @@
     border-width: 0;
     background-color: transparent;
     color: #f2f1ee;
-    font-size: 13.5px;
+    font-size: 17.5px;
 }
 
 .todo-composer-footer {
@@ -341,7 +341,7 @@
 }
 
 .todo-composer-hint {
-    font-size: 10px;
+    font-size: 14px;
     color: #777570;
 }
 
@@ -352,7 +352,7 @@
 .todo-btn-cancel {
     padding: 3px 9px;
     border-radius: 6px;
-    font-size: 11.5px;
+    font-size: 15.5px;
     font-weight: 600;
     color: #a5a39d;
     background-color: transparent;
@@ -366,7 +366,7 @@
 .todo-btn-save {
     padding: 3px 9px;
     border-radius: 6px;
-    font-size: 11.5px;
+    font-size: 15.5px;
     font-weight: 600;
     background-color: #3584e4;
     color: #ffffff;
@@ -386,7 +386,7 @@
 
 .todo-footer-new {
     color: #62a0ea;
-    font-size: 12.5px;
+    font-size: 16.5px;
     font-weight: 600;
     padding: 4px 7px;
     border-radius: 6px;
@@ -400,7 +400,7 @@
 .todo-footer-hints {
     spacing: 4px;
     color: #777570;
-    font-size: 10px;
+    font-size: 14px;
 }
 
 .todo-kbd {
@@ -409,7 +409,7 @@
     border-radius: 4px;
     background-color: rgba(255, 255, 255, 0.08);
     color: #cbc9c3;
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 600;
 }
 
@@ -421,7 +421,7 @@
     border-radius: 9px;
     background-color: rgba(248, 228, 92, 0.075);
     color: #d6d0a8;
-    font-size: 11.5px;
+    font-size: 15.5px;
     spacing: 9px;
 }
 
@@ -431,13 +431,13 @@
 
 .todo-banner-title {
     color: #f8e45c;
-    font-size: 11.5px;
+    font-size: 15.5px;
     font-weight: 700;
 }
 
 .todo-banner-body {
     color: #bfb995;
-    font-size: 11.5px;
+    font-size: 15.5px;
 }
 
 .todo-banner-dismiss {
@@ -469,20 +469,20 @@
 }
 
 .todo-empty-title {
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 700;
     color: #f2f1ee;
 }
 
 .todo-empty-desc {
-    font-size: 12px;
+    font-size: 16px;
     color: #a5a39d;
 }
 
 .todo-empty-cta {
     background-color: #3584e4;
     color: #ffffff;
-    font-size: 12.5px;
+    font-size: 16.5px;
     font-weight: 600;
     padding: 6px 12px;
     border-radius: 8px;
@@ -559,7 +559,7 @@
     border: 1px solid rgba(98, 160, 234, 0.6);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
     color: #f2f1ee;
-    font-size: 13px;
+    font-size: 17px;
     spacing: 8px;
 }
 
@@ -574,7 +574,7 @@
     border-radius: 8px;
     border: 1px dashed rgba(255, 255, 255, 0.16);
     color: #8a8882;
-    font-size: 11.5px;
+    font-size: 15.5px;
     text-align: center;
 }
 

@@ -52,7 +52,7 @@
   - `groupTodosByStatus(items, options = {})` — when `options.includeEmpty === true`, returns all 3 groups in `STATUS_ORDER` even when `items` is empty (default `false` preserves existing behavior)
   - `moveTodo(store, id, targetStatus, targetGroupIndex) -> { ok: true, store: TodoStore, item: TodoItem, changed: boolean } | { ok: false, error: string }`
 
-- [ ] **Step 1: Write failing tests in `tests/todoModel.test.js`**
+- [x] **Step 1: Write failing tests in `tests/todoModel.test.js`**
 
 เพิ่ม import (`PRIORITY_RANK`, `moveTodo`) และ test cases ครอบคลุม:
 - `PRIORITY_RANK` เท่ากับ `{ high: 0, medium: 1, low: 2 }`
@@ -62,12 +62,12 @@
 - `moveTodo` clamping & no-op: `targetGroupIndex < 0` clamp เป็น `0`, `targetGroupIndex > sameStatusCount` clamp เป็นท้ายกลุ่ม; ถ้า `status` และ `groupIndex` เท่าเดิมคืน `{ ok: true, changed: false, store }` (reference เดิม)
 - `moveTodo` error cases: ไม่พบ `id` (`'Todo item not found'`), `targetStatus` ไม่อยู่ใน `STATUS_ORDER` (`'Invalid status'`)
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run: `gjs -m tests/runner.js`
 Expected: FAIL (`PRIORITY_RANK` / `moveTodo` not exported, `includeEmpty` not supported)
 
-- [ ] **Step 3: Implement `PRIORITY_RANK`, `includeEmpty` in `groupTodosByStatus`, and `moveTodo` in `extension/core/todoModel.js`**
+- [x] **Step 3: Implement `PRIORITY_RANK`, `includeEmpty` in `groupTodosByStatus`, and `moveTodo` in `extension/core/todoModel.js`**
 
 แนวทาง:
 - เพิ่ม `export const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };` และ `const INVALID_STATUS_ERROR = 'Invalid status';`
@@ -80,12 +80,12 @@ Expected: FAIL (`PRIORITY_RANK` / `moveTodo` not exported, `includeEmpty` not su
   5. ถ้า `existingItem.status === targetStatus && clampedIndex === currentGroupIndex` คืน `{ ok: true, store, item: existingItem, changed: false }`
   6. สร้าง `movedItem = { ...existingItem, status: targetStatus }` แล้วแทรกที่ `matchingIndices[clampedIndex]` (หรือ `remaining.push(movedItem)` เมื่อ `clampedIndex === matchingIndices.length`) คืน `{ ok: true, store: { ...store, items: remaining }, item: movedItem, changed: true }`
 
-- [ ] **Step 4: Run tests and checks to verify pass**
+- [x] **Step 4: Run tests and checks to verify pass**
 
 Run: `make check`
 Expected: `gjs -m tests/runner.js` PASS ทั้งหมด และไม่มี violation จาก `scripts/check.sh`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add extension/core/todoModel.js tests/todoModel.test.js
@@ -110,7 +110,7 @@ git commit -m "feat(core): add moveTodo, PRIORITY_RANK, and includeEmpty groupin
   - `toggleTodoDone(store, id) -> { ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }`
   - `stepTodoStatus(store, id, direction) -> { ok: true, store: TodoStore, item: TodoItem, changed: boolean } | { ok: false, error: string }` (`direction`: `'up' | 'down' | -1 | 1`)
 
-- [ ] **Step 1: Write failing tests in `tests/todoModel.test.js`**
+- [x] **Step 1: Write failing tests in `tests/todoModel.test.js`**
 
 เพิ่ม import (`toggleTodoDone`, `stepTodoStatus`) และ test cases ครอบคลุม:
 - `toggleTodoDone`:
@@ -146,12 +146,12 @@ Expected: FAIL (`toggleTodoDone` and `stepTodoStatus` not exported)
   - คำนวณ `nextIdx = STATUS_ORDER.indexOf(item.status) + delta`; ถ้าอยู่นอก `[0, STATUS_ORDER.length - 1]` คืน `{ ok: true, store, item, changed: false }`
   - คำนวณ `targetGroupIndex = findPriorityInsertGroupIndex(...)` แล้วเรียก `moveTodo(store, id, STATUS_ORDER[nextIdx], targetGroupIndex)`
 
-- [ ] **Step 4: Run tests and checks to verify pass**
+- [x] **Step 4: Run tests and checks to verify pass**
 
 Run: `make check`
 Expected: `gjs -m tests/runner.js` PASS ทั้งหมด และไม่มี violation จาก `scripts/check.sh`
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add extension/core/todoModel.js tests/todoModel.test.js
@@ -252,4 +252,21 @@ git commit -m "feat(ui): add checkbox toggle and hover status step buttons"
 ```bash
 git add extension/ui/todoIndicator.js extension/stylesheet.css
 git commit -m "feat(ui): add whole-row pointer-threshold drag-and-drop"
+```
+
+---
+
+### Task 5 `[AI · Antigravity]`: Popover Width (+20% to `539px`) & Typography Scale (`+4px`) (`extension/stylesheet.css`, `extension/ui/todoIndicator.js`)
+
+**Files:**
+- Modify: `extension/stylesheet.css`
+- Modify: `extension/ui/todoIndicator.js`
+
+- [x] **Step 1: Update `.todo-popover` width (`449px` → `539px`), all `font-size` rules (`+4px`), and dot `margin-top` alignment in `extension/stylesheet.css`**
+- [x] **Step 2: Update drag ghost fallback width (`380` → `456`) in `extension/ui/todoIndicator.js`**
+- [x] **Step 3: Run `make check` and commit**
+
+```bash
+git add extension/stylesheet.css extension/ui/todoIndicator.js specs/003-status-move/
+git commit -m "feat(ui): widen popover by 20% and increase font sizes by 4px"
 ```

@@ -51,3 +51,4 @@
 - 2026-12-11 — ผ่าน Gate 2 สำหรับ Slice `003-status-move` → เริ่ม implement (Task 1–2 via `opencode`, Task 3–4 in Antigravity)
 - 2026-12-11 — `opencode` ล้มเหลว (`Error: API key expired.`) → fallback ดึง Tasks 1–2 กลับมาทำใน Antigravity (ตาม `WORKFLOW.md` D15 & `opencode-handoff`)
 - 2026-12-11 — จบ Implement Tasks 1–4 สำหรับ Slice `003-status-move` (`make check` 55/55 PASS) → พร้อมรัน `/speckit-converge` + user devkit verification + Gate 3
+- 2026-12-11 — ปรับ UI & Spec (Task 5 / FR-012): ขยายความกว้าง `.todo-popover` +20% (`449px` → `539px`) และเพิ่ม `font-size` ทุกจุด `+4px` ใน `extension/stylesheet.css` พร้อมอัปเดต `specs/003-status-move/` (`make check` PASS)

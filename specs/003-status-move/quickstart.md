@@ -42,3 +42,5 @@ Enable the extension inside the devkit session (per `gnome-devkit-test` skill) a
    - Single click without dragging → still opens inline edit mode (Slice 002).
 4. **Persistence**:
    - Close and reopen `Todo Popover` (and restart devkit session) → all status and order changes persist.
+5. **Layout & Typography (`FR-012`)**:
+   - Verify `Todo Popover` is `539px` wide (+20% from `449px`) and all text is `+4px` larger (main task title `17px`), with long titles wrapping cleanly alongside checkbox and `↑`/`↓`/`Delete` buttons.

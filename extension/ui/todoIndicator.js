@@ -701,7 +701,7 @@ export class TodoIndicator extends PanelMenu.Button {
         this._drag.startY = stageY;
         this._drag.offsetX = Math.max(0, stageX - rowX);
         this._drag.offsetY = Math.max(0, stageY - rowY);
-        this._drag.width = rowW > 0 ? rowW : 380;
+        this._drag.width = rowW > 0 ? rowW : 456;
         this._drag.active = false;
         this._drag.targetStatus = null;
         this._drag.targetIndex = null;
