@@ -5,7 +5,7 @@
 ## Now
 - **Slice:** 003-status-move
 - **Branch:** 003-status-move
-- **Step:** **Implement** (Tasks 1–4 ครบ ✅) → **Converge + Gate 3** (รอ user ทดสอบ UI ใน `--devkit` ตาม `quickstart.md` และ approve Gate 3 / PR)
+- **Step:** **Converge ครบ ✅** → **Gate 3** (รอ user ทดสอบ UI ใน `--devkit` ตาม `quickstart.md` และ approve code review / PR)
 - **Task:** —
 - **Blocked / รอ decision:** Gate 3 — รอ user ทดสอบ UI ใน `dbus-run-session gnome-shell --devkit --wayland` และ approve code review / PR
 
@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ |
+| 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
@@ -52,3 +52,5 @@
 - 2026-12-11 — `opencode` ล้มเหลว (`Error: API key expired.`) → fallback ดึง Tasks 1–2 กลับมาทำใน Antigravity (ตาม `WORKFLOW.md` D15 & `opencode-handoff`)
 - 2026-12-11 — จบ Implement Tasks 1–4 สำหรับ Slice `003-status-move` (`make check` 55/55 PASS) → พร้อมรัน `/speckit-converge` + user devkit verification + Gate 3
 - 2026-12-11 — ปรับ UI & Spec (Task 5 / FR-012): ขยายความกว้าง `.todo-popover` +20% (`449px` → `539px`) และเพิ่ม `font-size` ทุกจุด `+4px` ใน `extension/stylesheet.css` พร้อมอัปเดต `specs/003-status-move/` (`make check` PASS)
+- 2026-12-11 — จบ `/speckit-converge` สำหรับ Slice `003-status-move`: Converged (0 findings, `make check` 55/55 PASS) → พร้อมทำ `understand-diff` / ทดสอบ UI ใน `--devkit` และ Gate 3
+- 2026-12-11 — แก้ไขผล `/code-review`: เปลี่ยน `PRIORITY_RANK` → `PRIORITY_WEIGHT` ตาม Glossary, แยก `DragController` (`extension/ui/dragController.js`), และยุบโค้ดซ้ำ `_buildActionButton` / `_dismissTransientEditors` (`make check` 55/55 PASS)

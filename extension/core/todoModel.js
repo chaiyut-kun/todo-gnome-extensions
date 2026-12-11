@@ -12,7 +12,7 @@ export const PRIORITY_LABELS = {
     medium: 'Medium',
     high: 'High',
 };
-export const PRIORITY_RANK = {
+export const PRIORITY_WEIGHT = {
     high: 0,
     medium: 1,
     low: 2,
@@ -290,10 +290,10 @@ export function moveTodo(store, id, targetStatus, targetGroupIndex) {
 }
 
 function findPriorityInsertGroupIndex(items, movedId, targetStatus, priority) {
-    const targetRank = PRIORITY_RANK[priority] ?? PRIORITY_RANK.medium;
+    const targetWeight = PRIORITY_WEIGHT[priority] ?? PRIORITY_WEIGHT.medium;
     const targetItems = items.filter(item => item.id !== movedId && item.status === targetStatus);
     const insertIndex = targetItems.findIndex(
-        item => (PRIORITY_RANK[item.priority] ?? PRIORITY_RANK.medium) >= targetRank
+        item => (PRIORITY_WEIGHT[item.priority] ?? PRIORITY_WEIGHT.medium) >= targetWeight
     );
     return insertIndex === -1 ? targetItems.length : insertIndex;
 }

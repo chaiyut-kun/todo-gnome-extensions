@@ -57,7 +57,7 @@ specs/003-status-move/
 ```text
 extension/
 ├── core/
-│   ├── todoModel.js     # Add PRIORITY_RANK, toggleTodoDone, stepTodoStatus, moveTodo, includeEmpty option
+│   ├── todoModel.js     # Add PRIORITY_WEIGHT, toggleTodoDone, stepTodoStatus, moveTodo, includeEmpty option
 │   ├── storage.js       # Unchanged (reused via _commitStore)
 │   └── undoStack.js     # Unchanged (not touched by status moves)
 ├── ui/

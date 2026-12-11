@@ -6,9 +6,9 @@ All functions are pure (no mutation of input `store` or `items`, no GNOME UI imp
 
 ## New / Extended Exports
 
-### `PRIORITY_RANK`
+### `PRIORITY_WEIGHT`
 ```js
-export const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
+export const PRIORITY_WEIGHT = { high: 0, medium: 1, low: 2 };
 ```
 
 ### `toggleTodoDone(store, id)`

@@ -4,7 +4,7 @@ import {
     STATUS_LABELS,
     PRIORITIES,
     PRIORITY_LABELS,
-    PRIORITY_RANK,
+    PRIORITY_WEIGHT,
     createEmptyStore,
     createTodoItem,
     addTodo,
@@ -437,8 +437,8 @@ test('restoreTodo rejects items that fail validation', () => {
     assertDeepEqual(store.items.map(item => item.id), ['a'], 'store unchanged');
 });
 
-test('PRIORITY_RANK orders high < medium < low', () => {
-    assertDeepEqual(PRIORITY_RANK, { high: 0, medium: 1, low: 2 });
+test('PRIORITY_WEIGHT orders high < medium < low', () => {
+    assertDeepEqual(PRIORITY_WEIGHT, { high: 0, medium: 1, low: 2 });
 });
 
 test('groupTodosByStatus includes empty groups only when includeEmpty is true', () => {
