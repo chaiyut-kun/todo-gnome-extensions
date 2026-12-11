@@ -102,12 +102,181 @@
 
 /* Task Cards */
 .todo-card {
-    spacing: 8px;
+    spacing: 4px;
     margin: 2px 0;
-    padding: 7px 8px;
+    padding: 3px 4px;
     border-radius: 8px;
+}
+
+.todo-card-hovered {
+    background-color: rgba(255, 255, 255, 0.045);
+}
+
+.todo-card-body {
+    padding: 4px 6px;
+    border-radius: 6px;
     color: #e9e8e4;
     font-size: 13px;
+}
+
+.todo-card-body:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.todo-card-delete {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: #9a9892;
+    background-color: transparent;
+}
+
+.todo-card-delete:hover {
+    background-color: rgba(255, 123, 114, 0.16);
+    color: #ff7b72;
+}
+
+.todo-priority-dot {
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    margin-top: 2px;
+}
+
+.todo-priority-low {
+    background-color: #8e8c86;
+}
+
+.todo-priority-medium {
+    background-color: #ffa348;
+}
+
+.todo-priority-high {
+    background-color: #ff7b72;
+}
+
+.todo-priority-tooltip {
+    font-size: 10px;
+    font-weight: 600;
+    color: #dedcd7;
+    background-color: rgba(28, 28, 31, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
+/* Inline Edit Card */
+.todo-edit-card {
+    margin: 3px 0;
+    padding: 7px 9px 6px;
+    border-radius: 10px;
+    background-color: #1c1c1f;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    spacing: 6px;
+}
+
+.todo-edit-card-focused {
+    border-color: rgba(98, 160, 234, 0.55);
+    box-shadow: 0 0 0 2px rgba(53, 132, 228, 0.16);
+}
+
+.todo-edit-card-error {
+    border-color: rgba(255, 123, 114, 0.55);
+    box-shadow: 0 0 0 2px rgba(255, 123, 114, 0.12);
+}
+
+.todo-edit-entry {
+    padding: 4px 3px;
+    border-width: 0;
+    background-color: transparent;
+    color: #f2f1ee;
+    font-size: 13px;
+}
+
+.todo-priority-picker {
+    spacing: 5px;
+}
+
+.todo-priority-btn {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #a5a39d;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.todo-priority-btn:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #dedcd7;
+}
+
+.todo-priority-btn-active {
+    color: #f2f1ee;
+}
+
+.todo-priority-btn-low.todo-priority-btn-active {
+    background-color: rgba(142, 140, 134, 0.22);
+    border-color: #8e8c86;
+}
+
+.todo-priority-btn-medium.todo-priority-btn-active {
+    background-color: rgba(255, 163, 72, 0.2);
+    border-color: #ffa348;
+    color: #ffc285;
+}
+
+.todo-priority-btn-high.todo-priority-btn-active {
+    background-color: rgba(255, 123, 114, 0.2);
+    border-color: #ff7b72;
+    color: #ffb4ae;
+}
+
+.todo-edit-footer {
+    spacing: 8px;
+}
+
+.todo-edit-hint {
+    font-size: 10px;
+    color: #777570;
+}
+
+.todo-edit-hint-error {
+    color: #ff7b72;
+}
+
+/* Persistent Undo Bar */
+.todo-undo-bar {
+    padding: 6px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(98, 160, 234, 0.08);
+    spacing: 8px;
+}
+
+.todo-undo-text {
+    font-size: 11.5px;
+    color: #dedcd7;
+}
+
+.todo-undo-count {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #9a9892;
+}
+
+.todo-undo-btn {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #62a0ea;
+    background-color: rgba(98, 160, 234, 0.14);
+}
+
+.todo-undo-btn:hover {
+    background-color: rgba(98, 160, 234, 0.24);
+    color: #99c1f1;
 }
 
 .todo-dot {

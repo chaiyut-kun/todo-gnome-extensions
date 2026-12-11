@@ -95,6 +95,7 @@
 - **FR-009**: System MUST บันทึกรายการ To-Do ลงในเครื่องโดยอัตโนมัติทันทีที่มีการสร้างใหม่ และโหลดกลับมาแสดงผลได้ครบถ้วนเมื่อเปิด session ใหม่
 - **FR-010**: System MUST จัดการกรณีไม่มีไฟล์ข้อมูลเดิมหรือไฟล์ข้อมูลเสียหายอย่างปลอดภัย โดยไม่ทำให้ desktop crash และไม่เขียนทับไฟล์เสียหายโดยไม่สำรอง
 - **FR-011**: System MUST รองรับการเลื่อนดูรายการ (scroll) เมื่อจำนวน card เกินความสูงที่แสดงได้ของ dropdown menu และจัดการ title ที่ยาวโดยไม่ทำให้ layout ล้นออกนอกกรอบเมนู
+- **FR-012**: Users MUST สามารถกดคีย์ลัดระดับระบบ (global shortcut) `Super + K` เพื่อเปิดและปิด dropdown menu ของ To-Do จากหน้า desktop ปกติหรือ Overview ได้ และ extension MUST ถอด keybinding ออกอย่างสมบูรณ์เมื่อถูก disable
 
 ### Key Entities *(include if feature involves data)*
 

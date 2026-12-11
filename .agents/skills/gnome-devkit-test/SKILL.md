@@ -28,6 +28,12 @@ Runbook for verifying GNOME Shell 50+ extensions on Wayland without logging out 
    ls -la ~/.local/share/gnome-shell/extensions/<uuid>/metadata.json
    ```
 
+3. **Compile GSettings Schemas (if `extension/schemas/*.gschema.xml` exists):**
+   `gschemas.compiled` is gitignored; compile before launching devkit so `this.getSettings()` succeeds:
+   ```bash
+   glib-compile-schemas extension/schemas/
+   ```
+
 ## 2. Headless Smoke Test (Agent-Runnable, No Window)
 
 Use this to verify that GNOME Shell loads and activates the extension without JS errors:
@@ -70,6 +76,7 @@ dbus-run-session -- bash -c '
   - On host desktop: Wayland GNOME Shell scans new extensions only at session startup — log out and log back in once after creating the symlink.
   - In devkit: ensure `gnome-extensions enable` runs inside the same `dbus-run-session` as `gnome-shell --devkit`.
 - **No window opens on `--devkit`**: install `mutter-devkit`.
+- **`Settings schema '...' is not installed`**: run `glib-compile-schemas extension/schemas/` and confirm `extension/schemas/gschemas.compiled` exists.
 - **Enabled but not visible / runtime errors**:
   - Check `gnome-extensions info <uuid>` (`State: ACTIVE` vs `ERROR`).
   - Check `gsettings get org.gnome.shell disable-user-extensions` (must be `false`).

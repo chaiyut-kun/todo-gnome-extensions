@@ -3,5 +3,6 @@
   "name": "Simple To-Do",
   "description": "Minimal panel indicator To-Do list with local JSON storage.",
   "shell-version": ["50"],
-  "version": 1
+  "version": 1,
+  "settings-schema": "org.gnome.shell.extensions.simple-todo"
 }

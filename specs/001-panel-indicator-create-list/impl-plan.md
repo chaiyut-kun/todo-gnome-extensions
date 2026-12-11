@@ -268,3 +268,74 @@ git commit -m "feat(ui): add GNOME 50 extension manifest and Variant C styles"
 git add extension/ui/todoIndicator.js extension/extension.js
 git commit -m "feat(ui): implement Variant C panel indicator, lifecycle, and create flow"
 ```
+
+---
+
+### Task 6 [AI]: Global Shortcut (`Super + K`) to Toggle Menu
+
+**Files:**
+- Create: `extension/schemas/org.gnome.shell.extensions.simple-todo.gschema.xml`
+- Modify: `extension/metadata.json`
+- Modify: `extension/extension.js`
+- Modify: `Makefile`
+
+- [x] **Step 1: Create GSettings schema and compile**
+
+1. Create `extension/schemas/org.gnome.shell.extensions.simple-todo.gschema.xml`:
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <schemalist>
+     <schema id="org.gnome.shell.extensions.simple-todo"
+             path="/org/gnome/shell/extensions/simple-todo/">
+       <key name="toggle-todo-menu" type="as">
+         <default>['&lt;Super&gt;k']</default>
+         <summary>Toggle Simple To-Do menu</summary>
+       </key>
+     </schema>
+   </schemalist>
+   ```
+2. Add `"settings-schema": "org.gnome.shell.extensions.simple-todo"` to `extension/metadata.json`.
+3. Add a `schemas:` target to `Makefile` (keeping existing `testall:`):
+   ```makefile
+   schemas:
+   	@glib-compile-schemas extension/schemas/
+   ```
+4. Note: `schemas/gschemas.compiled` is in `.gitignore` — do NOT force-add it to git, but DO run `glib-compile-schemas extension/schemas/` locally so the extension can load the schema immediately.
+
+- [x] **Step 2: Register & teardown keybinding in `extension/extension.js`**
+
+- Import `Meta from 'gi://Meta'` and `Shell from 'gi://Shell'` (GNOME 50 ESM; verified against `/usr/share/gnome-shell/extensions/apps-menu@gnome-shell-extensions.gcampax.github.com/extension.js`).
+- In `enable()`:
+  ```js
+  this._settings = this.getSettings();
+  Main.wm.addKeybinding(
+      'toggle-todo-menu',
+      this._settings,
+      Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+      Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+      () => {
+          this._indicator?.menu.toggle();
+      }
+  );
+  ```
+- In `disable()`:
+  ```js
+  Main.wm.removeKeybinding('toggle-todo-menu');
+  this._indicator?.destroy();
+  this._indicator = null;
+  this._settings = null;
+  ```
+- Keep `extension/core/` completely untouched (Constitution §I).
+
+- [x] **Step 3: Verify**
+
+1. Run `glib-compile-schemas extension/schemas/` (exit 0) and confirm `extension/schemas/gschemas.compiled` exists.
+2. Run `gjs -m tests/runner.js` → Expected: `23 passed, 0 failed` (exit code `0`).
+3. Manual devkit verification (for user / Antigravity): press `Super + K` to open and close the To-Do popover in Normal and Overview modes; disable/re-enable extension with no errors.
+
+- [x] **Step 4: Commit**
+
+```bash
+git add extension/schemas/org.gnome.shell.extensions.simple-todo.gschema.xml extension/metadata.json extension/extension.js Makefile
+git commit -m "feat(ui): add Super+K global shortcut to toggle todo menu"
+```
