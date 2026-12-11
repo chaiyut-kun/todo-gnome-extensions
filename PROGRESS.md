@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** 002-edit-delete-undo
-- **Branch:** 002-edit-delete-undo
-- **Step:** Gate 3 ✅ (code-review + user approved) → เปิด PR (`002-edit-delete-undo`)
-- **Task:** Slice 001 Task 6 ✅ (opencode)
+- **Slice:** 002-edit-delete-undo (merged) → เตรียม Retro & 003-status-move
+- **Branch:** main
+- **Step:** merged PR #1 ✅ → รอ Retro Slice 002 (GLOSSARY / ADR / Learning / incremental `/understand`)
+- **Task:** —
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -20,7 +20,7 @@
 | Slice | specify | clarify | checklist | Gate1 | plan | impl-plan | analyze | Gate2 | implement | converge | Gate3/PR | merged |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
+| 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
@@ -86,3 +86,4 @@
 - 2026-12-11 — แก้ผล re-review: guard `Ctrl+Z` ขณะอยู่ใน edit/composer mode และเพิ่ม `_renderAndFocusMenu()` เพื่อล้าง edit state + คืน focus หลัง `_undoDelete()` (44 passed, 0 failed; พร้อมทดสอบ devkit & Gate 3)
 - 2026-12-11 — จบ `/understand-diff` (base `main`, 28 changed files: 24 indexed nodes, 10 affected nodes, 15 unindexed files เนื่องจาก graph อยู่ที่ `97f69f7`) → เขียน `.ua/diff-overlay.json` พร้อมเข้า devkit verification & Gate 3
 - 2026-12-11 — ผ่าน Gate 3 (code-review 2 แกน + user approve) → push `main` และ `002-edit-delete-undo` ขึ้น GitHub พร้อมเปิด PR
+- 2026-12-11 — Merge PR #1 (`002-edit-delete-undo` → `main`, `c0c2646`), pull `main`, ลบ local branch `002-edit-delete-undo`, 44/44 core tests pass
