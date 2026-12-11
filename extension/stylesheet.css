@@ -545,3 +545,42 @@
 .todo-card-action-disabled {
     color: rgba(154, 152, 146, 0.35);
 }
+
+/* Drag and Drop (Slice 003) */
+.todo-card-dragging {
+    opacity: 100;
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.todo-drag-ghost {
+    padding: 7px 10px;
+    border-radius: 8px;
+    background-color: rgba(36, 36, 40, 0.96);
+    border: 1px solid rgba(98, 160, 234, 0.6);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    color: #f2f1ee;
+    font-size: 13px;
+    spacing: 8px;
+}
+
+.todo-group-drop-active {
+    background-color: rgba(98, 160, 234, 0.08);
+    border-radius: 8px;
+}
+
+.todo-group-drop-empty {
+    margin: 2px 6px 4px;
+    padding: 10px 8px;
+    border-radius: 8px;
+    border: 1px dashed rgba(255, 255, 255, 0.16);
+    color: #8a8882;
+    font-size: 11.5px;
+    text-align: center;
+}
+
+.todo-drop-indicator {
+    height: 2px;
+    margin: 1px 6px;
+    border-radius: 1px;
+    background-color: #62a0ea;
+}
