@@ -25,10 +25,10 @@ Runbook for executing `impl-plan.md` tasks via `opencode` from Antigravity.
     opencode run "Execute task <N> of specs/<NNN-x>/impl-plan.md following AGENTS.md; commit per task."
     ```
   - Do not poll; wait for the background task completion notification.
+  - **Auth / quota / repeated failure fallback:** If `opencode` fails with an authentication, API key, or quota error—or fails verification twice on the same task (per `docs/WORKFLOW.md` D15)—pull the task back to Antigravity immediately and record the fallback in `PROGRESS.md`.
 
 ## 3. Verify Output
 
 1. Check commits and working tree: `git status --short && git log -n 3 --stat`
-2. If GSettings schemas exist, compile and verify: `glib-compile-schemas extension/schemas/`
-3. Run core tests: `gjs -m tests/runner.js`
-4. Confirm `extension/core/` has no UI imports and `PROGRESS.md` is updated.
+2. Run full automated checks: `make check` (covers core isolation, GNOME 50 ESM/UI bans, `glib-compile-schemas --strict`, and `gjs -m tests/runner.js`)
+3. Confirm `PROGRESS.md` is updated.
