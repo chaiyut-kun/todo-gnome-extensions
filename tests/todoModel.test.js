@@ -4,12 +4,14 @@ import {
     STATUS_LABELS,
     PRIORITIES,
     PRIORITY_LABELS,
+    PRIORITY_RANK,
     createEmptyStore,
     createTodoItem,
     addTodo,
     updateTodo,
     deleteTodo,
     restoreTodo,
+    moveTodo,
     groupTodosByStatus,
     getStatusCounts,
 } from '../extension/core/todoModel.js';
@@ -431,4 +433,131 @@ test('restoreTodo rejects items that fail validation', () => {
     }
 
     assertDeepEqual(store.items.map(item => item.id), ['a'], 'store unchanged');
+});
+
+test('PRIORITY_RANK orders high < medium < low', () => {
+    assertDeepEqual(PRIORITY_RANK, { high: 0, medium: 1, low: 2 });
+});
+
+test('groupTodosByStatus includes empty groups only when includeEmpty is true', () => {
+    const items = [makeItem({ id: 'a', status: 'in_progress' })];
+
+    const defaultGroups = groupTodosByStatus(items);
+    assertDeepEqual(defaultGroups.map(g => g.key), ['in_progress']);
+
+    const allGroups = groupTodosByStatus(items, { includeEmpty: true });
+    assertDeepEqual(allGroups.map(g => g.key), ['todo', 'in_progress', 'done']);
+    assertDeepEqual(allGroups[0].items, []);
+    assertDeepEqual(allGroups[1].items.map(i => i.id), ['a']);
+    assertDeepEqual(allGroups[2].items, []);
+
+    const emptyAll = groupTodosByStatus([], { includeEmpty: true });
+    assertDeepEqual(emptyAll.map(g => g.key), ['todo', 'in_progress', 'done']);
+});
+
+test('moveTodo moves across StatusGroups at start, middle, end, and empty group', () => {
+    const extraItem = makeItem({
+        id: 'a',
+        title: 'Task A',
+        status: 'todo',
+        priority: 'high',
+        createdAt: '2026-12-10T01:00:00.000Z',
+        subtasks: [{ id: 's1', title: 'Sub', done: false }],
+    });
+    const store = {
+        version: 1,
+        items: [
+            extraItem,
+            makeItem({ id: 'b', status: 'done' }),
+            makeItem({ id: 'c', status: 'done' }),
+        ],
+    };
+
+    const atStart = moveTodo(store, 'a', 'done', 0);
+    assertEqual(atStart.ok, true);
+    assertEqual(atStart.changed, true);
+    assertEqual(atStart.item.status, 'done');
+    assertEqual(atStart.item.title, 'Task A');
+    assertEqual(atStart.item.priority, 'high');
+    assertEqual(atStart.item.createdAt, '2026-12-10T01:00:00.000Z');
+    assertDeepEqual(atStart.item.subtasks, [{ id: 's1', title: 'Sub', done: false }]);
+    assertDeepEqual(atStart.store.items.map(i => i.id), ['a', 'b', 'c']);
+
+    const atMiddle = moveTodo(store, 'a', 'done', 1);
+    assertDeepEqual(atMiddle.store.items.map(i => i.id), ['b', 'a', 'c']);
+
+    const atEnd = moveTodo(store, 'a', 'done', 2);
+    assertDeepEqual(atEnd.store.items.map(i => i.id), ['b', 'c', 'a']);
+
+    const intoEmpty = moveTodo(store, 'a', 'in_progress', 0);
+    assertEqual(intoEmpty.ok, true);
+    assertEqual(intoEmpty.changed, true);
+    assertEqual(intoEmpty.item.status, 'in_progress');
+
+    assertEqual(store.items[0].status, 'todo', 'original store not mutated');
+});
+
+test('moveTodo reorders within the same StatusGroup', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'x', status: 'done' }),
+            makeItem({ id: 'b', status: 'todo' }),
+            makeItem({ id: 'c', status: 'todo' }),
+        ],
+    };
+
+    const forward = moveTodo(store, 'a', 'todo', 2);
+    assertEqual(forward.ok, true);
+    assertEqual(forward.changed, true);
+    assertDeepEqual(
+        groupTodosByStatus(forward.store.items)[0].items.map(i => i.id),
+        ['b', 'c', 'a']
+    );
+
+    const backward = moveTodo(store, 'c', 'todo', 0);
+    assertEqual(backward.ok, true);
+    assertEqual(backward.changed, true);
+    assertDeepEqual(
+        groupTodosByStatus(backward.store.items)[0].items.map(i => i.id),
+        ['c', 'a', 'b']
+    );
+});
+
+test('moveTodo clamps targetGroupIndex and detects no-op', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'todo' }),
+        ],
+    };
+
+    const clampNeg = moveTodo(store, 'b', 'todo', -3);
+    assertEqual(clampNeg.ok, true);
+    assertEqual(clampNeg.changed, true);
+    assertDeepEqual(clampNeg.store.items.map(i => i.id), ['b', 'a']);
+
+    const clampHigh = moveTodo(store, 'a', 'todo', 99);
+    assertEqual(clampHigh.ok, true);
+    assertEqual(clampHigh.changed, true);
+    assertDeepEqual(clampHigh.store.items.map(i => i.id), ['b', 'a']);
+
+    const noop = moveTodo(store, 'a', 'todo', 0);
+    assertEqual(noop.ok, true);
+    assertEqual(noop.changed, false);
+    assertEqual(noop.store, store, 'returns same store reference on no-op');
+});
+
+test('moveTodo rejects unknown id and invalid targetStatus', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', status: 'todo' })] };
+
+    const missing = moveTodo(store, 'missing', 'done', 0);
+    assertEqual(missing.ok, false);
+    assertEqual(missing.error, 'Todo item not found');
+
+    const badStatus = moveTodo(store, 'a', 'archived', 0);
+    assertEqual(badStatus.ok, false);
+    assertEqual(badStatus.error, 'Invalid status');
 });

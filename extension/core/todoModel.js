@@ -12,12 +12,18 @@ export const PRIORITY_LABELS = {
     medium: 'Medium',
     high: 'High',
 };
+export const PRIORITY_RANK = {
+    high: 0,
+    medium: 1,
+    low: 2,
+};
 
 export const SCHEMA_VERSION = 1;
 const DEFAULT_STATUS = 'todo';
 const DEFAULT_PRIORITY = 'medium';
 const EMPTY_TITLE_ERROR = 'Title cannot be empty';
 const INVALID_PRIORITY_ERROR = 'Invalid priority';
+const INVALID_STATUS_ERROR = 'Invalid status';
 const INVALID_CHANGES_ERROR = 'Invalid changes';
 const NOT_FOUND_ERROR = 'Todo item not found';
 const DUPLICATE_ID_ERROR = 'Todo item already exists';
@@ -233,18 +239,69 @@ export function restoreTodo(store, item, groupIndex) {
 }
 
 /**
- * Group items in STATUS_ORDER, omitting empty groups.
+ * Pure function: moves a TodoItem to `targetStatus` at `targetGroupIndex` within that StatusGroup.
+ * Removes the item before computing the target slot and clamps `targetGroupIndex` to [0, sameStatusCount].
+ * @param {TodoStore} store
+ * @param {string} id
+ * @param {'todo'|'in_progress'|'done'} targetStatus
+ * @param {number} targetGroupIndex
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem, changed: boolean } | { ok: false, error: string }}
+ */
+export function moveTodo(store, id, targetStatus, targetGroupIndex) {
+    if (typeof targetStatus !== 'string' || !STATUS_ORDER.includes(targetStatus))
+        return { ok: false, error: INVALID_STATUS_ERROR };
+
+    const index = store.items.findIndex(item => item.id === id);
+    if (index === -1)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const existingItem = store.items[index];
+    const currentGroupIndex = store.items
+        .slice(0, index)
+        .filter(item => item.status === existingItem.status)
+        .length;
+
+    const remaining = store.items.filter((_, i) => i !== index);
+    const matchingIndices = [];
+    remaining.forEach((item, i) => {
+        if (item.status === targetStatus)
+            matchingIndices.push(i);
+    });
+
+    const requestedIndex = Number.isInteger(targetGroupIndex) ? targetGroupIndex : matchingIndices.length;
+    const clampedIndex = Math.max(0, Math.min(requestedIndex, matchingIndices.length));
+
+    if (existingItem.status === targetStatus && clampedIndex === currentGroupIndex)
+        return { ok: true, store, item: existingItem, changed: false };
+
+    const movedItem = { ...existingItem, status: targetStatus };
+    if (clampedIndex === matchingIndices.length)
+        remaining.push(movedItem);
+    else
+        remaining.splice(matchingIndices[clampedIndex], 0, movedItem);
+
+    return {
+        ok: true,
+        store: { ...store, items: remaining },
+        item: movedItem,
+        changed: true,
+    };
+}
+
+/**
+ * Group items in STATUS_ORDER, omitting empty groups unless `includeEmpty` is true.
  * @param {TodoItem[]} items
+ * @param {{ includeEmpty?: boolean }} [options]
  * @returns {Array<{ key: string, label: string, items: TodoItem[] }>}
  */
-export function groupTodosByStatus(items) {
-    return STATUS_ORDER
-        .map(key => ({
-            key,
-            label: STATUS_LABELS[key],
-            items: items.filter(item => item.status === key),
-        }))
-        .filter(group => group.items.length > 0);
+export function groupTodosByStatus(items, { includeEmpty = false } = {}) {
+    const groups = STATUS_ORDER.map(key => ({
+        key,
+        label: STATUS_LABELS[key],
+        items: items.filter(item => item.status === key),
+    }));
+
+    return includeEmpty ? groups : groups.filter(group => group.items.length > 0);
 }
 
 /**
