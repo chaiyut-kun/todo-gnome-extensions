@@ -24,6 +24,7 @@ const DEFAULT_PRIORITY = 'medium';
 const EMPTY_TITLE_ERROR = 'Title cannot be empty';
 const INVALID_PRIORITY_ERROR = 'Invalid priority';
 const INVALID_STATUS_ERROR = 'Invalid status';
+const INVALID_DIRECTION_ERROR = 'Invalid direction';
 const INVALID_CHANGES_ERROR = 'Invalid changes';
 const NOT_FOUND_ERROR = 'Todo item not found';
 const DUPLICATE_ID_ERROR = 'Todo item already exists';
@@ -286,6 +287,66 @@ export function moveTodo(store, id, targetStatus, targetGroupIndex) {
         item: movedItem,
         changed: true,
     };
+}
+
+function findPriorityInsertGroupIndex(items, movedId, targetStatus, priority) {
+    const targetRank = PRIORITY_RANK[priority] ?? PRIORITY_RANK.medium;
+    const targetItems = items.filter(item => item.id !== movedId && item.status === targetStatus);
+    const insertIndex = targetItems.findIndex(
+        item => (PRIORITY_RANK[item.priority] ?? PRIORITY_RANK.medium) >= targetRank
+    );
+    return insertIndex === -1 ? targetItems.length : insertIndex;
+}
+
+/**
+ * Pure function: toggles a TodoItem between Done and In Progress, placing it at the top of its Priority tier.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
+ */
+export function toggleTodoDone(store, id) {
+    const item = store.items.find(entry => entry.id === id);
+    if (!item)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const targetStatus = item.status === 'done' ? 'in_progress' : 'done';
+    const targetGroupIndex = findPriorityInsertGroupIndex(store.items, id, targetStatus, item.priority);
+    const moved = moveTodo(store, id, targetStatus, targetGroupIndex);
+    if (!moved.ok)
+        return moved;
+
+    return { ok: true, store: moved.store, item: moved.item };
+}
+
+/**
+ * Pure function: steps a TodoItem up or down along STATUS_ORDER, placing it at the top of its Priority tier.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @param {'up'|'down'|-1|1} direction
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem, changed: boolean } | { ok: false, error: string }}
+ */
+export function stepTodoStatus(store, id, direction) {
+    let delta = null;
+    if (direction === 'up' || direction === -1)
+        delta = -1;
+    else if (direction === 'down' || direction === 1)
+        delta = 1;
+
+    if (delta === null)
+        return { ok: false, error: INVALID_DIRECTION_ERROR };
+
+    const item = store.items.find(entry => entry.id === id);
+    if (!item)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const currentStatusIndex = STATUS_ORDER.indexOf(item.status);
+    const nextStatusIndex = currentStatusIndex + delta;
+    if (nextStatusIndex < 0 || nextStatusIndex >= STATUS_ORDER.length)
+        return { ok: true, store, item, changed: false };
+
+    const targetStatus = STATUS_ORDER[nextStatusIndex];
+    const targetGroupIndex = findPriorityInsertGroupIndex(store.items, id, targetStatus, item.priority);
+    return moveTodo(store, id, targetStatus, targetGroupIndex);
 }
 
 /**
