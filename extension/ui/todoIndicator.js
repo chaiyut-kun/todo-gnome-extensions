@@ -15,6 +15,8 @@ import {
     updateTodo,
     deleteTodo,
     restoreTodo,
+    toggleTodoDone,
+    stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
 } from '../core/todoModel.js';
@@ -622,6 +624,36 @@ export class TodoIndicator extends PanelMenu.Button {
         this._renderAndFocusMenu();
     }
 
+    _toggleDone(itemId) {
+        this._applyStatusResult(toggleTodoDone(this._store, itemId));
+    }
+
+    _stepStatus(itemId, direction) {
+        this._applyStatusResult(stepTodoStatus(this._store, itemId, direction));
+    }
+
+    _applyStatusResult(result) {
+        const hadTransientEditor = this._edit.itemId !== null || this._composerOpen;
+        if (this._edit.itemId !== null)
+            this._clearEditState();
+        if (this._composerOpen)
+            this._closeComposer();
+
+        if (!result.ok || result.changed === false) {
+            if (hadTransientEditor)
+                this._renderAndFocusMenu();
+            return;
+        }
+
+        if (!this._commitStore(result.store, 'Could not update task status')) {
+            if (hadTransientEditor)
+                this._renderAndFocusMenu();
+            return;
+        }
+
+        this._renderAndFocusMenu();
+    }
+
     _render() {
         const counts = getStatusCounts(this._store.items);
         this._totalLabel.text = `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}`;
@@ -684,13 +716,25 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _buildItemCard(group, item) {
+        const isDone = item.status === 'done';
         const row = new St.BoxLayout({
-            style_class: 'todo-card',
+            style_class: isDone ? 'todo-card todo-card-done' : 'todo-card',
             x_expand: true,
             reactive: true,
             track_hover: true,
             y_align: Clutter.ActorAlign.START,
         });
+
+        const checkboxBtn = new St.Button({
+            style_class: isDone ? 'todo-checkbox todo-checkbox-checked' : 'todo-checkbox',
+            accessible_name: isDone ? 'Mark task as in progress' : 'Mark task as done',
+            y_align: Clutter.ActorAlign.START,
+            child: new St.Icon({
+                icon_name: isDone ? 'checkbox-checked-symbolic' : 'checkbox-symbolic',
+                icon_size: 14,
+            }),
+        });
+        checkboxBtn.connectObject('clicked', () => this._toggleDone(item.id), this);
 
         const bodyContent = new St.BoxLayout({
             style: 'spacing: 8px;',
@@ -749,12 +793,47 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         bodyBtn.connectObject('clicked', () => this._startEditing(item.id), this);
 
+        const canMoveUp = item.status !== 'todo';
+        const canMoveDown = item.status !== 'done';
+
+        const actionsBox = new St.BoxLayout({
+            style_class: 'todo-card-actions',
+            opacity: 0,
+            y_align: Clutter.ActorAlign.START,
+        });
+
+        const moveUpBtn = new St.Button({
+            style_class: canMoveUp ? 'todo-card-action' : 'todo-card-action todo-card-action-disabled',
+            accessible_name: 'Move status up',
+            reactive: false,
+            child: new St.Icon({
+                icon_name: 'go-up-symbolic',
+                icon_size: 14,
+            }),
+        });
+        moveUpBtn.connectObject('clicked', () => {
+            if (canMoveUp)
+                this._stepStatus(item.id, 'up');
+        }, this);
+
+        const moveDownBtn = new St.Button({
+            style_class: canMoveDown ? 'todo-card-action' : 'todo-card-action todo-card-action-disabled',
+            accessible_name: 'Move status down',
+            reactive: false,
+            child: new St.Icon({
+                icon_name: 'go-down-symbolic',
+                icon_size: 14,
+            }),
+        });
+        moveDownBtn.connectObject('clicked', () => {
+            if (canMoveDown)
+                this._stepStatus(item.id, 'down');
+        }, this);
+
         const deleteBtn = new St.Button({
             style_class: 'todo-card-delete',
             accessible_name: 'Delete task',
-            opacity: 0,
             reactive: false,
-            y_align: Clutter.ActorAlign.START,
             child: new St.Icon({
                 icon_name: 'user-trash-symbolic',
                 icon_size: 14,
@@ -762,18 +841,25 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         deleteBtn.connectObject('clicked', () => this._deleteItem(item.id), this);
 
+        actionsBox.add_child(moveUpBtn);
+        actionsBox.add_child(moveDownBtn);
+        actionsBox.add_child(deleteBtn);
+
         row.connectObject('notify::hover', () => {
             const hovered = row.hover;
             if (hovered)
                 row.add_style_class_name('todo-card-hovered');
             else
                 row.remove_style_class_name('todo-card-hovered');
-            deleteBtn.opacity = hovered ? 255 : 0;
+            actionsBox.opacity = hovered ? 255 : 0;
+            moveUpBtn.reactive = hovered && canMoveUp;
+            moveDownBtn.reactive = hovered && canMoveDown;
             deleteBtn.reactive = hovered;
         }, this);
 
+        row.add_child(checkboxBtn);
         row.add_child(bodyBtn);
-        row.add_child(deleteBtn);
+        row.add_child(actionsBox);
         return row;
     }
 

@@ -492,3 +492,56 @@
 .todo-empty-cta:hover {
     background-color: #4a92e8;
 }
+
+/* Status Checkbox & Hover Actions (Slice 003) */
+.todo-checkbox {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: #9a9892;
+    background-color: transparent;
+}
+
+.todo-checkbox:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #f2f1ee;
+}
+
+.todo-checkbox-checked {
+    color: #57e389;
+}
+
+.todo-checkbox-checked:hover {
+    background-color: rgba(87, 227, 137, 0.14);
+    color: #8ff0a4;
+}
+
+.todo-card-done .todo-card-title {
+    color: #8a8882;
+}
+
+.todo-card-done .todo-dot,
+.todo-card-done .todo-priority-dot {
+    opacity: 140;
+}
+
+.todo-card-actions {
+    spacing: 2px;
+}
+
+.todo-card-action {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    color: #9a9892;
+    background-color: transparent;
+}
+
+.todo-card-action:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #f2f1ee;
+}
+
+.todo-card-action-disabled {
+    color: rgba(154, 152, 146, 0.35);
+}
