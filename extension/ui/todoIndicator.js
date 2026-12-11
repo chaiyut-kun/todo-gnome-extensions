@@ -354,7 +354,7 @@ export class TodoIndicator extends PanelMenu.Button {
         )) === Clutter.ModifierType.CONTROL_MASK;
 
         if (isCtrlOnly && (symbol === Clutter.KEY_z || symbol === Clutter.KEY_Z)) {
-            if (isTextFocus)
+            if (isTextFocus || this._edit.itemId !== null || this._composerOpen)
                 return Clutter.EVENT_PROPAGATE;
             if (!this._undoStack.isEmpty) {
                 this._undoDelete();
@@ -512,11 +512,15 @@ export class TodoIndicator extends PanelMenu.Button {
         this._edit.entry?.grab_key_focus();
     }
 
-    _cancelEditing() {
-        this._clearEditState();
+    _renderAndFocusMenu() {
         this._render();
         if (this.menu.isOpen)
             this.menu.actor.grab_key_focus();
+    }
+
+    _cancelEditing() {
+        this._clearEditState();
+        this._renderAndFocusMenu();
     }
 
     _setEditError(message) {
@@ -559,9 +563,7 @@ export class TodoIndicator extends PanelMenu.Button {
         }
 
         this._clearEditState();
-        this._render();
-        if (this.menu.isOpen)
-            this.menu.actor.grab_key_focus();
+        this._renderAndFocusMenu();
     }
 
     _deleteItem(itemId) {
@@ -571,20 +573,14 @@ export class TodoIndicator extends PanelMenu.Button {
 
         const result = deleteTodo(this._store, itemId);
         if (!result.ok) {
-            if (wasEditing) {
-                this._render();
-                if (this.menu.isOpen)
-                    this.menu.actor.grab_key_focus();
-            }
+            if (wasEditing)
+                this._renderAndFocusMenu();
             return;
         }
 
         if (!this._commitStore(result.store, 'Could not delete task')) {
-            if (wasEditing) {
-                this._render();
-                if (this.menu.isOpen)
-                    this.menu.actor.grab_key_focus();
-            }
+            if (wasEditing)
+                this._renderAndFocusMenu();
             return;
         }
 
@@ -592,15 +588,17 @@ export class TodoIndicator extends PanelMenu.Button {
             item: result.deletedItem,
             groupIndex: result.groupIndex,
         });
-        this._render();
-        if (this.menu.isOpen)
-            this.menu.actor.grab_key_focus();
+        this._renderAndFocusMenu();
     }
 
     _undoDelete() {
         const action = this._undoStack.peek();
         if (!action)
             return;
+
+        const wasEditing = this._edit.itemId !== null;
+        if (wasEditing)
+            this._clearEditState();
 
         const result = restoreTodo(this._store, action.item, action.groupIndex);
         if (!result.ok) {
@@ -609,14 +607,19 @@ export class TodoIndicator extends PanelMenu.Button {
                 body: result.error,
             };
             this._updateBanner();
+            if (wasEditing)
+                this._renderAndFocusMenu();
             return;
         }
 
-        if (!this._commitStore(result.store, 'Could not undo delete'))
+        if (!this._commitStore(result.store, 'Could not undo delete')) {
+            if (wasEditing)
+                this._renderAndFocusMenu();
             return;
+        }
 
         this._undoStack.pop();
-        this._render();
+        this._renderAndFocusMenu();
     }
 
     _render() {
