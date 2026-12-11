@@ -12,12 +12,19 @@ export const PRIORITY_LABELS = {
     medium: 'Medium',
     high: 'High',
 };
+export const PRIORITY_WEIGHT = {
+    high: 0,
+    medium: 1,
+    low: 2,
+};
 
 export const SCHEMA_VERSION = 1;
 const DEFAULT_STATUS = 'todo';
 const DEFAULT_PRIORITY = 'medium';
 const EMPTY_TITLE_ERROR = 'Title cannot be empty';
 const INVALID_PRIORITY_ERROR = 'Invalid priority';
+const INVALID_STATUS_ERROR = 'Invalid status';
+const INVALID_DIRECTION_ERROR = 'Invalid direction';
 const INVALID_CHANGES_ERROR = 'Invalid changes';
 const NOT_FOUND_ERROR = 'Todo item not found';
 const DUPLICATE_ID_ERROR = 'Todo item already exists';
@@ -233,18 +240,129 @@ export function restoreTodo(store, item, groupIndex) {
 }
 
 /**
- * Group items in STATUS_ORDER, omitting empty groups.
+ * Pure function: moves a TodoItem to `targetStatus` at `targetGroupIndex` within that StatusGroup.
+ * Removes the item before computing the target slot and clamps `targetGroupIndex` to [0, sameStatusCount].
+ * @param {TodoStore} store
+ * @param {string} id
+ * @param {'todo'|'in_progress'|'done'} targetStatus
+ * @param {number} targetGroupIndex
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem, changed: boolean } | { ok: false, error: string }}
+ */
+export function moveTodo(store, id, targetStatus, targetGroupIndex) {
+    if (typeof targetStatus !== 'string' || !STATUS_ORDER.includes(targetStatus))
+        return { ok: false, error: INVALID_STATUS_ERROR };
+
+    const index = store.items.findIndex(item => item.id === id);
+    if (index === -1)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const existingItem = store.items[index];
+    const currentGroupIndex = store.items
+        .slice(0, index)
+        .filter(item => item.status === existingItem.status)
+        .length;
+
+    const remaining = store.items.filter((_, i) => i !== index);
+    const matchingIndices = [];
+    remaining.forEach((item, i) => {
+        if (item.status === targetStatus)
+            matchingIndices.push(i);
+    });
+
+    const requestedIndex = Number.isInteger(targetGroupIndex) ? targetGroupIndex : matchingIndices.length;
+    const clampedIndex = Math.max(0, Math.min(requestedIndex, matchingIndices.length));
+
+    if (existingItem.status === targetStatus && clampedIndex === currentGroupIndex)
+        return { ok: true, store, item: existingItem, changed: false };
+
+    const movedItem = { ...existingItem, status: targetStatus };
+    if (clampedIndex === matchingIndices.length)
+        remaining.push(movedItem);
+    else
+        remaining.splice(matchingIndices[clampedIndex], 0, movedItem);
+
+    return {
+        ok: true,
+        store: { ...store, items: remaining },
+        item: movedItem,
+        changed: true,
+    };
+}
+
+function findPriorityInsertGroupIndex(items, movedId, targetStatus, priority) {
+    const targetWeight = PRIORITY_WEIGHT[priority] ?? PRIORITY_WEIGHT.medium;
+    const targetItems = items.filter(item => item.id !== movedId && item.status === targetStatus);
+    const insertIndex = targetItems.findIndex(
+        item => (PRIORITY_WEIGHT[item.priority] ?? PRIORITY_WEIGHT.medium) >= targetWeight
+    );
+    return insertIndex === -1 ? targetItems.length : insertIndex;
+}
+
+/**
+ * Pure function: toggles a TodoItem between Done and In Progress, placing it at the top of its Priority tier.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
+ */
+export function toggleTodoDone(store, id) {
+    const item = store.items.find(entry => entry.id === id);
+    if (!item)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const targetStatus = item.status === 'done' ? 'in_progress' : 'done';
+    const targetGroupIndex = findPriorityInsertGroupIndex(store.items, id, targetStatus, item.priority);
+    const moved = moveTodo(store, id, targetStatus, targetGroupIndex);
+    if (!moved.ok)
+        return moved;
+
+    return { ok: true, store: moved.store, item: moved.item };
+}
+
+/**
+ * Pure function: steps a TodoItem up or down along STATUS_ORDER, placing it at the top of its Priority tier.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @param {'up'|'down'|-1|1} direction
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem, changed: boolean } | { ok: false, error: string }}
+ */
+export function stepTodoStatus(store, id, direction) {
+    let delta = null;
+    if (direction === 'up' || direction === -1)
+        delta = -1;
+    else if (direction === 'down' || direction === 1)
+        delta = 1;
+
+    if (delta === null)
+        return { ok: false, error: INVALID_DIRECTION_ERROR };
+
+    const item = store.items.find(entry => entry.id === id);
+    if (!item)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const currentStatusIndex = STATUS_ORDER.indexOf(item.status);
+    const nextStatusIndex = currentStatusIndex + delta;
+    if (nextStatusIndex < 0 || nextStatusIndex >= STATUS_ORDER.length)
+        return { ok: true, store, item, changed: false };
+
+    const targetStatus = STATUS_ORDER[nextStatusIndex];
+    const targetGroupIndex = findPriorityInsertGroupIndex(store.items, id, targetStatus, item.priority);
+    return moveTodo(store, id, targetStatus, targetGroupIndex);
+}
+
+/**
+ * Group items in STATUS_ORDER, omitting empty groups unless `includeEmpty` is true.
  * @param {TodoItem[]} items
+ * @param {{ includeEmpty?: boolean }} [options]
  * @returns {Array<{ key: string, label: string, items: TodoItem[] }>}
  */
-export function groupTodosByStatus(items) {
-    return STATUS_ORDER
-        .map(key => ({
-            key,
-            label: STATUS_LABELS[key],
-            items: items.filter(item => item.status === key),
-        }))
-        .filter(group => group.items.length > 0);
+export function groupTodosByStatus(items, { includeEmpty = false } = {}) {
+    const groups = STATUS_ORDER.map(key => ({
+        key,
+        label: STATUS_LABELS[key],
+        items: items.filter(item => item.status === key),
+    }));
+
+    return includeEmpty ? groups : groups.filter(group => group.items.length > 0);
 }
 
 /**

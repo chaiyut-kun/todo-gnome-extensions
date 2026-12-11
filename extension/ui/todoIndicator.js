@@ -15,11 +15,15 @@ import {
     updateTodo,
     deleteTodo,
     restoreTodo,
+    moveTodo,
+    toggleTodoDone,
+    stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
 } from '../core/todoModel.js';
 import { UndoStack } from '../core/undoStack.js';
 import { saveStoreAtomic } from '../core/storage.js';
+import { DragController } from './dragController.js';
 
 const COMPOSER_DEFAULT_HINT = 'Enter to save · Esc to cancel';
 
@@ -58,8 +62,17 @@ export class TodoIndicator extends PanelMenu.Button {
             card: null,
             hint: null,
         };
-
         this._buildMenuLayout();
+        this._drag = new DragController({
+            scrollView: this._scrollView,
+            onBeforeStart: () => this._dismissTransientEditors(),
+            onMove: (itemId, targetStatus, targetIndex) => {
+                const result = moveTodo(this._store, itemId, targetStatus, targetIndex);
+                if (result.ok && result.changed)
+                    this._commitStore(result.store, 'Could not move task');
+            },
+            onRender: () => this._renderAndFocusMenu(),
+        });
         this._connectSignals();
         this._render();
     }
@@ -297,10 +310,8 @@ export class TodoIndicator extends PanelMenu.Button {
             'open-state-changed',
             (_menu, isOpen) => {
                 if (!isOpen) {
-                    if (this._composerOpen)
-                        this._closeComposer();
-                    if (this._edit.itemId !== null)
-                        this._clearEditState();
+                    this._drag.cleanup();
+                    this._dismissTransientEditors();
                     if (!this._undoStack.isEmpty) {
                         this._undoStack.clear();
                         this._updateUndoBar();
@@ -622,6 +633,42 @@ export class TodoIndicator extends PanelMenu.Button {
         this._renderAndFocusMenu();
     }
 
+    _dismissTransientEditors() {
+        const hadTransientEditor = this._edit.itemId !== null || this._composerOpen;
+        if (this._edit.itemId !== null)
+            this._clearEditState();
+        if (this._composerOpen)
+            this._closeComposer();
+        return hadTransientEditor;
+    }
+
+    _toggleDone(itemId) {
+        this._applyStatusResult(toggleTodoDone(this._store, itemId));
+    }
+
+    _stepStatus(itemId, direction) {
+        this._applyStatusResult(stepTodoStatus(this._store, itemId, direction));
+    }
+
+    _applyStatusResult(result) {
+        this._drag.cleanup();
+        const hadTransientEditor = this._dismissTransientEditors();
+
+        if (!result.ok || result.changed === false) {
+            if (hadTransientEditor)
+                this._renderAndFocusMenu();
+            return;
+        }
+
+        if (!this._commitStore(result.store, 'Could not update task status')) {
+            if (hadTransientEditor)
+                this._renderAndFocusMenu();
+            return;
+        }
+
+        this._renderAndFocusMenu();
+    }
+
     _render() {
         const counts = getStatusCounts(this._store.items);
         this._totalLabel.text = `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}`;
@@ -639,14 +686,17 @@ export class TodoIndicator extends PanelMenu.Button {
         this._updateBanner();
         this._updateUndoBar();
         this._resetEditActors();
+        this._drag.beginRenderPass();
         this._listBox.destroy_all_children();
 
-        if (this._store.items.length === 0) {
+        if (this._store.items.length === 0 && !this._drag.isActive) {
             this._listBox.add_child(this._buildEmptyState());
             return;
         }
 
-        const groups = groupTodosByStatus(this._store.items);
+        const groups = groupTodosByStatus(this._store.items, {
+            includeEmpty: this._drag.isActive,
+        });
         for (const group of groups) {
             const groupBox = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
@@ -672,25 +722,52 @@ export class TodoIndicator extends PanelMenu.Button {
             }));
             groupBox.add_child(groupHeader);
 
-            for (const item of group.items) {
-                if (item.id === this._edit.itemId)
-                    groupBox.add_child(this._buildEditCard(item));
-                else
-                    groupBox.add_child(this._buildItemCard(group, item));
+            const cardEntries = [];
+            if (group.items.length === 0 && this._drag.isActive) {
+                groupBox.add_child(new St.Label({
+                    text: `Drop here to move to ${group.label}`,
+                    style_class: 'todo-group-drop-empty',
+                    x_expand: true,
+                }));
+            } else {
+                for (const item of group.items) {
+                    if (item.id === this._edit.itemId) {
+                        groupBox.add_child(this._buildEditCard(item));
+                    } else {
+                        const row = this._buildItemCard(group, item);
+                        if (this._drag.isActive && item.id === this._drag.draggedItemId)
+                            row.add_style_class_name('todo-card-dragging');
+                        groupBox.add_child(row);
+                        cardEntries.push({ itemId: item.id, row });
+                    }
+                }
             }
 
+            this._drag.registerGroup(group.key, groupBox, cardEntries);
             this._listBox.add_child(groupBox);
         }
     }
 
     _buildItemCard(group, item) {
+        const isDone = item.status === 'done';
         const row = new St.BoxLayout({
-            style_class: 'todo-card',
+            style_class: isDone ? 'todo-card todo-card-done' : 'todo-card',
             x_expand: true,
             reactive: true,
             track_hover: true,
             y_align: Clutter.ActorAlign.START,
         });
+
+        const checkboxBtn = new St.Button({
+            style_class: isDone ? 'todo-checkbox todo-checkbox-checked' : 'todo-checkbox',
+            accessible_name: isDone ? 'Mark task as in progress' : 'Mark task as done',
+            y_align: Clutter.ActorAlign.START,
+            child: new St.Icon({
+                icon_name: isDone ? 'checkbox-checked-symbolic' : 'checkbox-symbolic',
+                icon_size: 14,
+            }),
+        });
+        checkboxBtn.connectObject('clicked', () => this._toggleDone(item.id), this);
 
         const bodyContent = new St.BoxLayout({
             style: 'spacing: 8px;',
@@ -747,14 +824,48 @@ export class TodoIndicator extends PanelMenu.Button {
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
         });
-        bodyBtn.connectObject('clicked', () => this._startEditing(item.id), this);
+        bodyBtn.connectObject(
+            'button-press-event',
+            (_actor, event) => {
+                if (this._edit.itemId !== item.id)
+                    this._drag.startCandidate(item, row, event);
+                return Clutter.EVENT_PROPAGATE;
+            },
+            'clicked',
+            () => {
+                if (this._drag.consumeSuppressedClick())
+                    return;
+                this._startEditing(item.id);
+            },
+            this
+        );
+
+        const canMoveUp = item.status !== 'todo';
+        const canMoveDown = item.status !== 'done';
+
+        const actionsBox = new St.BoxLayout({
+            style_class: 'todo-card-actions',
+            opacity: 0,
+            y_align: Clutter.ActorAlign.START,
+        });
+
+        const moveUpBtn = this._buildActionButton(
+            'go-up-symbolic',
+            'Move status up',
+            canMoveUp,
+            () => this._stepStatus(item.id, 'up')
+        );
+        const moveDownBtn = this._buildActionButton(
+            'go-down-symbolic',
+            'Move status down',
+            canMoveDown,
+            () => this._stepStatus(item.id, 'down')
+        );
 
         const deleteBtn = new St.Button({
             style_class: 'todo-card-delete',
             accessible_name: 'Delete task',
-            opacity: 0,
             reactive: false,
-            y_align: Clutter.ActorAlign.START,
             child: new St.Icon({
                 icon_name: 'user-trash-symbolic',
                 icon_size: 14,
@@ -762,19 +873,43 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         deleteBtn.connectObject('clicked', () => this._deleteItem(item.id), this);
 
+        actionsBox.add_child(moveUpBtn);
+        actionsBox.add_child(moveDownBtn);
+        actionsBox.add_child(deleteBtn);
+
         row.connectObject('notify::hover', () => {
             const hovered = row.hover;
             if (hovered)
                 row.add_style_class_name('todo-card-hovered');
             else
                 row.remove_style_class_name('todo-card-hovered');
-            deleteBtn.opacity = hovered ? 255 : 0;
+            actionsBox.opacity = hovered ? 255 : 0;
+            moveUpBtn.reactive = hovered && canMoveUp;
+            moveDownBtn.reactive = hovered && canMoveDown;
             deleteBtn.reactive = hovered;
         }, this);
 
+        row.add_child(checkboxBtn);
         row.add_child(bodyBtn);
-        row.add_child(deleteBtn);
+        row.add_child(actionsBox);
         return row;
+    }
+
+    _buildActionButton(iconName, accessibleName, enabled, onClick) {
+        const btn = new St.Button({
+            style_class: enabled ? 'todo-card-action' : 'todo-card-action todo-card-action-disabled',
+            accessible_name: accessibleName,
+            reactive: false,
+            child: new St.Icon({
+                icon_name: iconName,
+                icon_size: 14,
+            }),
+        });
+        btn.connectObject('clicked', () => {
+            if (enabled)
+                onClick();
+        }, this);
+        return btn;
     }
 
     _buildEditCard(item) {
@@ -934,6 +1069,7 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _onDestroy() {
+        this._drag.cleanup();
         this.menu?.disconnectObject(this);
         this.menu?.actor?.disconnectObject(this);
         this._entry?.clutter_text?.disconnectObject(this);

@@ -4,12 +4,16 @@ import {
     STATUS_LABELS,
     PRIORITIES,
     PRIORITY_LABELS,
+    PRIORITY_WEIGHT,
     createEmptyStore,
     createTodoItem,
     addTodo,
     updateTodo,
     deleteTodo,
     restoreTodo,
+    moveTodo,
+    toggleTodoDone,
+    stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
 } from '../extension/core/todoModel.js';
@@ -431,4 +435,248 @@ test('restoreTodo rejects items that fail validation', () => {
     }
 
     assertDeepEqual(store.items.map(item => item.id), ['a'], 'store unchanged');
+});
+
+test('PRIORITY_WEIGHT orders high < medium < low', () => {
+    assertDeepEqual(PRIORITY_WEIGHT, { high: 0, medium: 1, low: 2 });
+});
+
+test('groupTodosByStatus includes empty groups only when includeEmpty is true', () => {
+    const items = [makeItem({ id: 'a', status: 'in_progress' })];
+
+    const defaultGroups = groupTodosByStatus(items);
+    assertDeepEqual(defaultGroups.map(g => g.key), ['in_progress']);
+
+    const allGroups = groupTodosByStatus(items, { includeEmpty: true });
+    assertDeepEqual(allGroups.map(g => g.key), ['todo', 'in_progress', 'done']);
+    assertDeepEqual(allGroups[0].items, []);
+    assertDeepEqual(allGroups[1].items.map(i => i.id), ['a']);
+    assertDeepEqual(allGroups[2].items, []);
+
+    const emptyAll = groupTodosByStatus([], { includeEmpty: true });
+    assertDeepEqual(emptyAll.map(g => g.key), ['todo', 'in_progress', 'done']);
+});
+
+test('moveTodo moves across StatusGroups at start, middle, end, and empty group', () => {
+    const extraItem = makeItem({
+        id: 'a',
+        title: 'Task A',
+        status: 'todo',
+        priority: 'high',
+        createdAt: '2026-12-10T01:00:00.000Z',
+        subtasks: [{ id: 's1', title: 'Sub', done: false }],
+    });
+    const store = {
+        version: 1,
+        items: [
+            extraItem,
+            makeItem({ id: 'b', status: 'done' }),
+            makeItem({ id: 'c', status: 'done' }),
+        ],
+    };
+
+    const atStart = moveTodo(store, 'a', 'done', 0);
+    assertEqual(atStart.ok, true);
+    assertEqual(atStart.changed, true);
+    assertEqual(atStart.item.status, 'done');
+    assertEqual(atStart.item.title, 'Task A');
+    assertEqual(atStart.item.priority, 'high');
+    assertEqual(atStart.item.createdAt, '2026-12-10T01:00:00.000Z');
+    assertDeepEqual(atStart.item.subtasks, [{ id: 's1', title: 'Sub', done: false }]);
+    assertDeepEqual(atStart.store.items.map(i => i.id), ['a', 'b', 'c']);
+
+    const atMiddle = moveTodo(store, 'a', 'done', 1);
+    assertDeepEqual(atMiddle.store.items.map(i => i.id), ['b', 'a', 'c']);
+
+    const atEnd = moveTodo(store, 'a', 'done', 2);
+    assertDeepEqual(atEnd.store.items.map(i => i.id), ['b', 'c', 'a']);
+
+    const intoEmpty = moveTodo(store, 'a', 'in_progress', 0);
+    assertEqual(intoEmpty.ok, true);
+    assertEqual(intoEmpty.changed, true);
+    assertEqual(intoEmpty.item.status, 'in_progress');
+
+    assertEqual(store.items[0].status, 'todo', 'original store not mutated');
+});
+
+test('moveTodo reorders within the same StatusGroup', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'x', status: 'done' }),
+            makeItem({ id: 'b', status: 'todo' }),
+            makeItem({ id: 'c', status: 'todo' }),
+        ],
+    };
+
+    const forward = moveTodo(store, 'a', 'todo', 2);
+    assertEqual(forward.ok, true);
+    assertEqual(forward.changed, true);
+    assertDeepEqual(
+        groupTodosByStatus(forward.store.items)[0].items.map(i => i.id),
+        ['b', 'c', 'a']
+    );
+
+    const backward = moveTodo(store, 'c', 'todo', 0);
+    assertEqual(backward.ok, true);
+    assertEqual(backward.changed, true);
+    assertDeepEqual(
+        groupTodosByStatus(backward.store.items)[0].items.map(i => i.id),
+        ['c', 'a', 'b']
+    );
+});
+
+test('moveTodo clamps targetGroupIndex and detects no-op', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'todo' }),
+        ],
+    };
+
+    const clampNeg = moveTodo(store, 'b', 'todo', -3);
+    assertEqual(clampNeg.ok, true);
+    assertEqual(clampNeg.changed, true);
+    assertDeepEqual(clampNeg.store.items.map(i => i.id), ['b', 'a']);
+
+    const clampHigh = moveTodo(store, 'a', 'todo', 99);
+    assertEqual(clampHigh.ok, true);
+    assertEqual(clampHigh.changed, true);
+    assertDeepEqual(clampHigh.store.items.map(i => i.id), ['b', 'a']);
+
+    const noop = moveTodo(store, 'a', 'todo', 0);
+    assertEqual(noop.ok, true);
+    assertEqual(noop.changed, false);
+    assertEqual(noop.store, store, 'returns same store reference on no-op');
+});
+
+test('moveTodo rejects unknown id and invalid targetStatus', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', status: 'todo' })] };
+
+    const missing = moveTodo(store, 'missing', 'done', 0);
+    assertEqual(missing.ok, false);
+    assertEqual(missing.error, 'Todo item not found');
+
+    const badStatus = moveTodo(store, 'a', 'archived', 0);
+    assertEqual(badStatus.ok, false);
+    assertEqual(badStatus.error, 'Invalid status');
+});
+
+test('toggleTodoDone moves todo/in_progress to done and done back to in_progress', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo', priority: 'medium', subtasks: ['x'] }),
+            makeItem({ id: 'b', status: 'in_progress', priority: 'low' }),
+        ],
+    };
+
+    const doneFromTodo = toggleTodoDone(store, 'a');
+    assertEqual(doneFromTodo.ok, true);
+    assertEqual(doneFromTodo.item.status, 'done');
+    assertDeepEqual(doneFromTodo.item.subtasks, ['x']);
+    assertEqual(store.items[0].status, 'todo', 'original store not mutated');
+
+    const doneFromInProgress = toggleTodoDone(doneFromTodo.store, 'b');
+    assertEqual(doneFromInProgress.ok, true);
+    assertEqual(doneFromInProgress.item.status, 'done');
+
+    const uncheck = toggleTodoDone(doneFromInProgress.store, 'a');
+    assertEqual(uncheck.ok, true);
+    assertEqual(uncheck.item.status, 'in_progress', 'unchecking done always goes to in_progress');
+});
+
+test('toggleTodoDone places moved item at the top of its Priority tier', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'd-high-old', status: 'done', priority: 'high' }),
+            makeItem({ id: 'd-low', status: 'done', priority: 'low' }),
+            makeItem({ id: 't-med', status: 'todo', priority: 'medium' }),
+            makeItem({ id: 't-high-new', status: 'todo', priority: 'high' }),
+        ],
+    };
+
+    const medMoved = toggleTodoDone(store, 't-med');
+    assertEqual(medMoved.ok, true);
+    assertDeepEqual(
+        groupTodosByStatus(medMoved.store.items)[1].items.map(i => i.id),
+        ['d-high-old', 't-med', 'd-low']
+    );
+
+    const highMoved = toggleTodoDone(medMoved.store, 't-high-new');
+    assertEqual(highMoved.ok, true);
+    assertDeepEqual(
+        groupTodosByStatus(highMoved.store.items)[0].items.map(i => i.id),
+        ['t-high-new', 'd-high-old', 't-med', 'd-low']
+    );
+});
+
+test('toggleTodoDone rejects unknown id', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+    const result = toggleTodoDone(store, 'missing');
+    assertEqual(result.ok, false);
+    assertEqual(result.error, 'Todo item not found');
+});
+
+test('stepTodoStatus steps along STATUS_ORDER with priority placement and boundary no-op', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 't1', status: 'todo', priority: 'medium' }),
+            makeItem({ id: 'ip-high', status: 'in_progress', priority: 'high' }),
+            makeItem({ id: 'ip-low', status: 'in_progress', priority: 'low' }),
+            makeItem({ id: 'd1', status: 'done', priority: 'high' }),
+        ],
+    };
+
+    const down1 = stepTodoStatus(store, 't1', 'down');
+    assertEqual(down1.ok, true);
+    assertEqual(down1.changed, true);
+    assertEqual(down1.item.status, 'in_progress');
+    assertDeepEqual(
+        groupTodosByStatus(down1.store.items)[0].items.map(i => i.id),
+        ['ip-high', 't1', 'ip-low']
+    );
+
+    const down2 = stepTodoStatus(down1.store, 't1', 1);
+    assertEqual(down2.ok, true);
+    assertEqual(down2.changed, true);
+    assertEqual(down2.item.status, 'done');
+
+    const downAtBoundary = stepTodoStatus(down2.store, 't1', 'down');
+    assertEqual(downAtBoundary.ok, true);
+    assertEqual(downAtBoundary.changed, false);
+    assertEqual(downAtBoundary.store, down2.store);
+
+    const up1 = stepTodoStatus(down2.store, 't1', 'up');
+    assertEqual(up1.ok, true);
+    assertEqual(up1.changed, true);
+    assertEqual(up1.item.status, 'in_progress');
+
+    const up2 = stepTodoStatus(up1.store, 't1', -1);
+    assertEqual(up2.ok, true);
+    assertEqual(up2.changed, true);
+    assertEqual(up2.item.status, 'todo');
+
+    const upAtBoundary = stepTodoStatus(up2.store, 't1', 'up');
+    assertEqual(upAtBoundary.ok, true);
+    assertEqual(upAtBoundary.changed, false);
+    assertEqual(upAtBoundary.store, up2.store);
+});
+
+test('stepTodoStatus rejects unknown id and invalid direction', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a', status: 'todo' })] };
+
+    const missing = stepTodoStatus(store, 'missing', 'down');
+    assertEqual(missing.ok, false);
+    assertEqual(missing.error, 'Todo item not found');
+
+    for (const dir of ['left', 0, null, undefined, 2]) {
+        const badDir = stepTodoStatus(store, 'a', dir);
+        assertEqual(badDir.ok, false, `dir=${JSON.stringify(dir)}`);
+        assertEqual(badDir.error, 'Invalid direction');
+    }
 });
