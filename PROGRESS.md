@@ -5,9 +5,9 @@
 ## Now
 - **Slice:** 003-status-move
 - **Branch:** 003-status-move
-- **Step:** ผ่าน **Gate 2** ✅ → เริ่ม **Implement** (Task 1 `[AI · opencode]`)
-- **Task:** Task 1 — Pure Core `PRIORITY_RANK`, `groupTodosByStatus({ includeEmpty })`, and `moveTodo`
-- **Blocked / รอ decision:** —
+- **Step:** **Implement** (Tasks 1–4 ครบ ✅) → **Converge + Gate 3** (รอ user ทดสอบ UI ใน `--devkit` ตาม `quickstart.md` และ approve Gate 3 / PR)
+- **Task:** —
+- **Blocked / รอ decision:** Gate 3 — รอ user ทดสอบ UI ใน `dbus-run-session gnome-shell --devkit --wayland` และ approve code review / PR
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
+| 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
@@ -49,3 +49,5 @@
 - 2026-12-11 — จบ `writing-plans` สำหรับ Slice `003-status-move` (`specs/003-status-move/impl-plan.md`, Tasks 1–2 `[AI · opencode]`, Tasks 3–4 `[AI · Antigravity]`) → พร้อมรัน `/speckit-analyze`
 - 2026-12-11 — จบ `/speckit-analyze` สำหรับ Slice `003-status-move` (0 CRITICAL, แก้ U1 และ C1 ใน `impl-plan.md` แล้ว) → รอ Gate 2 approve plan
 - 2026-12-11 — ผ่าน Gate 2 สำหรับ Slice `003-status-move` → เริ่ม implement (Task 1–2 via `opencode`, Task 3–4 in Antigravity)
+- 2026-12-11 — `opencode` ล้มเหลว (`Error: API key expired.`) → fallback ดึง Tasks 1–2 กลับมาทำใน Antigravity (ตาม `WORKFLOW.md` D15 & `opencode-handoff`)
+- 2026-12-11 — จบ Implement Tasks 1–4 สำหรับ Slice `003-status-move` (`make check` 55/55 PASS) → พร้อมรัน `/speckit-converge` + user devkit verification + Gate 3
