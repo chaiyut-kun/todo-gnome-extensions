@@ -19,7 +19,7 @@ export default class SimpleTodoExtension extends Extension {
             'toggle-todo-menu',
             this._settings,
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
             () => {
                 this._indicator?.menu.toggle();
             }
