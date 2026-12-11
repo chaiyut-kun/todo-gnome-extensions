@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** 003-status-move (พร้อมเริ่ม `/speckit-specify`)
-- **Branch:** main
-- **Step:** จบ Retro Slice 002 ✅ (ข้าม `/understand` ตาม user) → พร้อมเริ่ม Slice 003
-- **Task:** —
+- **Slice:** 003-status-move
+- **Branch:** 003-status-move
+- **Step:** ผ่าน **Gate 2** ✅ → เริ่ม **Implement** (Task 1 `[AI · opencode]`)
+- **Task:** Task 1 — Pure Core `PRIORITY_RANK`, `groupTodosByStatus({ includeEmpty })`, and `moveTodo`
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -21,7 +21,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 003-status-move | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
 | 004-subtasks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
@@ -42,3 +42,10 @@
 > Log ของ Slice 001–002 ย้ายไปที่ [docs/changelog.md](docs/changelog.md)
 
 - 2026-12-11 — Retro Slice 002 (ข้าม `/understand` ตาม user): เพิ่ม `make check` (`scripts/check.sh`) + `.git/hooks/pre-commit` + `.github/workflows/ci.yml`, แยก `CODING_STANDARDS.md` จาก `AGENTS.md`, อัปเดต `GLOSSARY.md` (`UndoAction`, `UndoStack`), เพิ่ม fallback note ใน `opencode-handoff`, และ archive log เก่าไป `docs/changelog.md`
+- 2026-12-11 — จบ `/speckit-specify` สำหรับ Slice `003-status-move` (Q1: A, Q2: A, Q3: B) → พร้อมทำ `/speckit-clarify`
+- 2026-12-11 — จบ `/speckit-clarify` สำหรับ Slice `003-status-move` (3 คำถาม: จัดวางตาม Priority เมื่อย้ายด้วย checkbox/ปุ่ม, ปุ่ม `↑`/`↓` แสดงเมื่อ hover, ลากทั้งแถวด้วย drag threshold) → พร้อมทำ `/speckit-checklist`
+- 2026-12-11 — จบ `/speckit-checklist` สำหรับ Slice `003-status-move` (สร้าง `spec-review.md` 16 items) → รอ Gate 1 approve spec
+- 2026-12-11 — ผ่าน Gate 1 + จบ `/speckit-plan` สำหรับ Slice `003-status-move` (สร้าง branch `003-status-move`, `plan.md`, `research.md`, `data-model.md`, `contracts/core-api.md`, `quickstart.md`) → พร้อมทำ `writing-plans` (`impl-plan.md`)
+- 2026-12-11 — จบ `writing-plans` สำหรับ Slice `003-status-move` (`specs/003-status-move/impl-plan.md`, Tasks 1–2 `[AI · opencode]`, Tasks 3–4 `[AI · Antigravity]`) → พร้อมรัน `/speckit-analyze`
+- 2026-12-11 — จบ `/speckit-analyze` สำหรับ Slice `003-status-move` (0 CRITICAL, แก้ U1 และ C1 ใน `impl-plan.md` แล้ว) → รอ Gate 2 approve plan
+- 2026-12-11 — ผ่าน Gate 2 สำหรับ Slice `003-status-move` → เริ่ม implement (Task 1–2 via `opencode`, Task 3–4 in Antigravity)
