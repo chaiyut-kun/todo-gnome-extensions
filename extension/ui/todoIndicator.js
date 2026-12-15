@@ -336,6 +336,9 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _onMenuCapturedEvent(_actor, event) {
+        if (this._drag.handleCapturedEvent(event) === Clutter.EVENT_STOP)
+            return Clutter.EVENT_STOP;
+
         if (event.type() !== Clutter.EventType.KEY_PRESS)
             return Clutter.EVENT_PROPAGATE;
 

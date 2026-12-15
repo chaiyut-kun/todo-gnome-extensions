@@ -72,10 +72,6 @@ export class DragController {
         this._state.active = false;
         this._state.targetStatus = null;
         this._state.targetIndex = null;
-        this._state.stageCaptureId = global.stage.connect(
-            'captured-event',
-            this._onStageCapturedEvent.bind(this)
-        );
     }
 
     cancel() {
@@ -86,10 +82,6 @@ export class DragController {
     }
 
     cleanup() {
-        if (this._state.stageCaptureId) {
-            global.stage.disconnect(this._state.stageCaptureId);
-            this._state.stageCaptureId = 0;
-        }
         if (this._state.ghost) {
             this._state.ghost.destroy();
             this._state.ghost = null;
@@ -104,6 +96,7 @@ export class DragController {
         this._state.targetStatus = null;
         this._state.targetIndex = null;
         this._state.groups = [];
+        this._suppressNextClick = false;
     }
 
     _createEmptyState() {
@@ -119,7 +112,6 @@ export class DragController {
             width: 0,
             active: false,
             ghost: null,
-            stageCaptureId: 0,
             targetStatus: null,
             targetIndex: null,
             groups: [],
@@ -127,7 +119,7 @@ export class DragController {
         };
     }
 
-    _onStageCapturedEvent(_actor, event) {
+    handleCapturedEvent(event) {
         if (this._state.itemId === null)
             return Clutter.EVENT_PROPAGATE;
 
