@@ -55,3 +55,4 @@
 - 2026-12-11 — จบ `/speckit-converge` สำหรับ Slice `003-status-move`: Converged (0 findings, `make check` 55/55 PASS) → พร้อมทำ `understand-diff` / ทดสอบ UI ใน `--devkit` และ Gate 3
 - 2026-12-11 — แก้ไขผล `/code-review`: เปลี่ยน `PRIORITY_RANK` → `PRIORITY_WEIGHT` ตาม Glossary, แยก `DragController` (`extension/ui/dragController.js`), และยุบโค้ดซ้ำ `_buildActionButton` / `_dismissTransientEditors` (`make check` 55/55 PASS)
 - 2026-12-11 — ผ่าน Gate 3 และเปิด PR #2 (`https://github.com/chaiyut-kun/todo-gnome-extensions/pull/2`) สำหรับ Slice `003-status-move`
+- 2026-12-15 — แก้บั๊ก Row Drag บน GNOME Shell 50 (Clutter 18): ส่งต่อ `captured-event` จาก `TodoIndicator._onMenuCapturedEvent` เข้า `DragController.handleCapturedEvent` แทน `global.stage` (ซึ่งถูก `PopupMenuManager` `Clutter.Grab` ข้าม) พร้อมยืนยัน `make check` (55/55 PASS) + Headless GNOME Shell 50 Visual/Video Proof ครบทุกซีนและ FR-007 Cancel Drag (`Escape` & outside-drop) และ push อัปเดต PR #2
