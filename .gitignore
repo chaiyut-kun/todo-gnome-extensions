@@ -4,3 +4,4 @@ extension/schemas/gschemas.compiled
 .DS_Store
 __pycache__/
 .ua/
+proof-out/

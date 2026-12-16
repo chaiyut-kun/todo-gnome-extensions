@@ -18,3 +18,9 @@ kit:
 
 enable:
 	@gnome-extensions enable simple-todo@chaiyut-kun
+
+proof:
+	@python3 scripts/ui-proof/runner.py --scenario "$(SCENARIO)" --mode "$(or $(MODE),proof)" $(if $(OUT_DIR),--out-dir "$(OUT_DIR)",)
+
+proof-all:
+	@python3 scripts/ui-proof/runner.py --all --mode "$(or $(MODE),proof)" $(if $(OUT_DIR),--out-dir "$(OUT_DIR)",)

@@ -13,7 +13,7 @@
 | D4 | Branch ต่อ slice. ยังไม่ใช้ git worktree — ใช้เมื่อทำหลาย slice หรือรันหลาย subagent พร้อมกัน (worktree = โฟลเดอร์แยกที่ checkout อีก branch โดยใช้ `.git` เดียวกัน) |
 | D5 | Mentor mode: ทุก task ใน impl-plan ติดป้าย `[ME]` (คุณเขียนเอง) หรือ `[AI]`; domain logic เป็น `[ME]` เป็นหลัก. 3 gates ที่ต้อง approve: spec, plan, code review. Agent ต้อง guide เพราะยังไม่มีประสบการณ์ |
 | D6 | Constitution input: pure core แยกจาก St/Clutter UI; TDD บังคับกับ core; data file เป็น JSON อ่านง่าย มี version เขียนแบบ atomic; perf budget สำหรับเครื่องสเปกต่ำ (เปิด menu <100ms, ไม่ polling); YAGNI |
-| D7 | Test: core ด้วย `gjs -m` + runner เล็ก ๆ; UI ทดสอบมือใน `dbus-run-session gnome-shell --devkit --wayland` |
+| D7 | Test: core ด้วย `gjs -m` + runner เล็ก ๆ (`make check`); UI ทดสอบอัตโนมัติพร้อมภาพ/วิดีโอ proof ผ่าน `make proof` (`scripts/ui-proof/` + `tests/ui/`) และทดสอบมือใน `dbus-run-session gnome-shell --devkit --wayland` |
 | D8 | รายละเอียด product (status set, priority, undo, กฎ sub-task) ให้ `/speckit-clarify` ถาม |
 | D9 | PROTOTYPE.html เดิมไม่ยึดเป็น reference — จะทำ prototype ใหม่ให้เข้ากับ GNOME extension แล้วค่อยอัปเดต PROTOTYPE.html ภายหลัง. DESIGN-Documents.md ใช้เป็นตัวอย่าง format เท่านั้น |
 | D10 | domain-modeling แบบประหยัด token: `GLOSSARY.md` เฉพาะคำที่ตกลงแล้ว, ADR เฉพาะการตัดสินใจที่ย้อนกลับยาก, `speckit-specify` อ่าน GLOSSARY |

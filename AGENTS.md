@@ -13,5 +13,6 @@
 
 ## Coding rules (ทุก agent รวม opencode)
 - GNOME 50 ESM only, zero external dependencies, pure `extension/core/` (ห้าม import St/Clutter/Main) — ตรวจอัตโนมัติผ่าน `make check`
+- UI visual/video proof & headless UI tests: ใช้ `make proof SCENARIO=<name>` (`scripts/ui-proof/` + `tests/ui/`, ดูคู่มือใน `gnome-devkit-test` skill)
 - TDD กับ core: เขียน test ที่ fail → เห็นมัน fail → implement → pass → commit (1 commit ต่อ 1 task)
 - งาน UI / keybindings / review patterns: ทำตาม [CODING_STANDARDS.md](CODING_STANDARDS.md)
