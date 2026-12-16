@@ -291,3 +291,58 @@ git commit -m "feat(ui): widen popover by 20% and increase font sizes by 4px"
 git add extension/stylesheet.css extension/ui/todoIndicator.js specs/003-status-move/
 git commit -m "feat(ui): add 4px wrapped line spacing and center item row controls"
 ```
+
+---
+
+### Task 7 `[AI · Antigravity]`: Overview Bar Click-to-Scroll (`0.5s` Ease) (`extension/ui/todoIndicator.js`, `extension/stylesheet.css`)
+
+**Files:**
+- Modify: `extension/ui/todoIndicator.js`
+- Modify: `extension/stylesheet.css`
+- Modify: `specs/003-status-move/spec.md`
+- Modify: `specs/003-status-move/impl-plan.md`
+
+- [x] **Step 1: Convert Overview Bar stat cells to `St.Button`s (`extension/ui/todoIndicator.js`)**
+  - Add `const STATUS_SCROLL_DURATION_MS = 500;`, `this._statButtons = {}`, and `this._groupBoxes = new Map()`.
+  - Wrap each stat cell's vertical `St.BoxLayout` (`.todo-stat-content`) in an `St.Button` (`.todo-stat`, `.todo-stat-first` for index 0) connected to `this._scrollToStatusGroup(key)`.
+  - In `_render()`, toggle `reactive`/`can_focus` (`count > 0`), `.todo-stat-clickable` vs `.todo-stat-empty`, update `accessible_name`, and record `this._groupBoxes.set(group.key, groupBox)`.
+  - Implement `_scrollToStatusGroup(statusKey)` using `vadj.remove_transition('value')` + `vadj.ease(clampedY, { duration: STATUS_SCROLL_DURATION_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD })`, clamping `groupBox.get_allocation_box().y1` to `[0, Math.max(0, vadj.upper - vadj.page_size)]` without closing Inline Edit / Inline Composer.
+  - Cancel transitions in `open-state-changed` (when `!isOpen`) and `_onDestroy()`, and disconnect `this._statButtons` in `_onDestroy()`.
+- [x] **Step 2: Add hover affordance CSS in `extension/stylesheet.css`**
+  - Keep `.todo-stat` padding/border, move `spacing: 1px;` to `.todo-stat-content`, and add `.todo-stat-clickable:hover { background-color: rgba(255, 255, 255, 0.055); }`.
+- [x] **Step 3: Run `make check` and commit cleanly before handing Task 8 to `opencode`**
+
+```bash
+git add extension/ui/todoIndicator.js extension/stylesheet.css specs/003-status-move/spec.md specs/003-status-move/impl-plan.md
+git commit -m "feat(ui): scroll to StatusGroup with 0.5s ease on Overview Bar click"
+```
+
+---
+
+### Task 8 `[AI · opencode]`: Headless UI Proof Scenario for Overview Bar Status Jump (`tests/ui/003_status_jump.py`)
+
+**Files:**
+- Create: `tests/ui/003_status_jump.py`
+
+**Context & Conventions (self-contained):**
+- Follow the exact structure of `tests/ui/003_text_wrap.py` and `scripts/ui-proof/driver.py`.
+- `ctx.eval_json(code)` wraps `code` inside `(() => { ... })()` automatically — write a `return ...;` statement directly.
+- Query stage actors via `globalThis.__proofWalk(global.stage, pred)` and `globalThis.__proofRect(actor)`.
+- Overview Bar buttons have style class `todo-stat` (plus `todo-stat-clickable` when `count > 0`, `todo-stat-empty` when `count === 0`), and contain a `.todo-stat-label` whose `.text` is `'TO DO'`, `'IN PROGRESS'`, or `'DONE'`.
+- The scroll view has style class `todo-scroll` and exposes `.get_vadjustment()` (`value`, `upper`, `page_size`).
+
+**Requirements:**
+1. Export `SEED_STORE` with `version: 1` and 15 items: 7 items with `status: "todo"`, 8 items with `status: "in_progress"`, and 0 items with `status: "done"` (so `TO DO` and `IN PROGRESS` overflow the `310px` scroll viewport, and `DONE` is empty).
+2. Implement `run(ctx)`:
+   - Call `ctx.open_popover()` and capture keyframe `proof-00-initial.png`.
+   - **Scene 1 (Empty `DONE` disabled):** Inspect the `DONE` `.todo-stat` button: assert `reactive is False` and `has_style_class_name('todo-stat-empty')` is `True`. Click at its center and assert `vadjustment.value == 0`. Record pass.
+   - **Scene 2 (Click `IN PROGRESS` -> `0.5s` ease scroll):** Hover the `IN PROGRESS` `.todo-stat` button (`smooth_move`), assert `reactive is True`, `has_style_class_name('todo-stat-clickable')` is `True`, and `hover is True`. Capture keyframe `proof-01-hover-stat.png`. Click it, wait `0.65` seconds for the `0.5s` ease transition to settle, and assert `vadjustment.value > 0` and is within `2px` of `min(inProgressGroupY1, max(0, upper - page_size))`. Capture keyframe `proof-02-scrolled-in-progress.png`. Record pass.
+   - **Scene 3 (Click `TO DO` -> `0.5s` ease back to top):** Click the `TO DO` `.todo-stat` button, wait `0.65` seconds, and assert `vadjustment.value <= 1`. Capture keyframe `proof-03-scrolled-todo.png`. Record pass.
+   - **Scene 4 (Preserves open Inline Composer):** Click `.todo-footer-new` to open Inline Composer, set `.todo-composer-entry` text to `"Draft task kept open during scroll"`, click the `IN PROGRESS` `.todo-stat` button, wait `0.65` seconds, and assert `vadjustment.value > 0` AND `.todo-composer-entry` is still visible with its exact text preserved. Capture keyframe `proof-04-scroll-keeps-composer.png`. Record pass.
+3. Run `make check` (verifies `python3 -m py_compile tests/ui/003_status_jump.py` and all 55 core unit tests pass; do NOT run `make proof` inside `opencode` — Antigravity runs `make proof` during verification).
+4. Commit:
+
+```bash
+git add tests/ui/003_status_jump.py
+git commit -m "test(ui): add headless proof scenario for Overview Bar status jump"
+```

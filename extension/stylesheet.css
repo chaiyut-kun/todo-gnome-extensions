@@ -33,7 +33,15 @@
 .todo-stat {
     padding: 8px 12px 9px;
     border-left: 1px solid rgba(255, 255, 255, 0.05);
+    background-color: transparent;
+}
+
+.todo-stat-content {
     spacing: 1px;
+}
+
+.todo-stat-clickable:hover {
+    background-color: rgba(255, 255, 255, 0.055);
 }
 
 .todo-stat-first {

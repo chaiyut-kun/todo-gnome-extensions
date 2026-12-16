@@ -27,6 +27,7 @@ import { DragController } from './dragController.js';
 
 const COMPOSER_DEFAULT_HINT = 'Enter to save · Esc to cancel';
 const LINE_SPACING_PX = 4;
+const STATUS_SCROLL_DURATION_MS = 500;
 
 function statusSlug(status) {
     return status.replace('_', '-');
@@ -124,11 +125,13 @@ export class TodoIndicator extends PanelMenu.Button {
             style_class: 'todo-overview',
         });
         this._statNumLabels = {};
+        this._statButtons = {};
+        this._groupBoxes = new Map();
         STATUS_ORDER.forEach((key, idx) => {
-            const stat = new St.BoxLayout({
+            const statContent = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
-                style_class: idx === 0 ? 'todo-stat todo-stat-first' : 'todo-stat',
-                x_expand: true,
+                style_class: 'todo-stat-content',
+                x_align: Clutter.ActorAlign.START,
             });
             const numLabel = new St.Label({
                 text: '0',
@@ -138,10 +141,24 @@ export class TodoIndicator extends PanelMenu.Button {
                 text: STATUS_LABELS[key].toUpperCase(),
                 style_class: 'todo-stat-label',
             });
-            stat.add_child(numLabel);
-            stat.add_child(lbl);
-            overview.add_child(stat);
+            statContent.add_child(numLabel);
+            statContent.add_child(lbl);
+
+            const statBtn = new St.Button({
+                style_class: idx === 0
+                    ? 'todo-stat todo-stat-first todo-stat-empty'
+                    : 'todo-stat todo-stat-empty',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
+                reactive: false,
+                can_focus: false,
+                accessible_name: `${STATUS_LABELS[key]}: 0`,
+                child: statContent,
+            });
+            statBtn.connectObject('clicked', () => this._scrollToStatusGroup(key), this);
+            overview.add_child(statBtn);
             this._statNumLabels[key] = numLabel;
+            this._statButtons[key] = statBtn;
         });
         this._rootBox.add_child(overview);
 
@@ -312,6 +329,7 @@ export class TodoIndicator extends PanelMenu.Button {
             'open-state-changed',
             (_menu, isOpen) => {
                 if (!isOpen) {
+                    this._stopScrollAnimation();
                     this._drag.cleanup();
                     this._dismissTransientEditors();
                     if (!this._undoStack.isEmpty) {
@@ -679,20 +697,33 @@ export class TodoIndicator extends PanelMenu.Button {
         const counts = getStatusCounts(this._store.items);
         this._totalLabel.text = `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}`;
 
-        for (const key of STATUS_ORDER) {
+        STATUS_ORDER.forEach((key, idx) => {
             const label = this._statNumLabels[key];
+            const btn = this._statButtons[key];
             const count = counts[key];
             const colorClass = `todo-stat-num-${statusSlug(key)}`;
             label.text = String(count);
             label.style_class = count === 0
                 ? 'todo-stat-num todo-stat-num-zero'
                 : `todo-stat-num ${colorClass}`;
-        }
+
+            const clickable = count > 0;
+            btn.reactive = clickable;
+            btn.can_focus = clickable;
+            btn.accessible_name = clickable
+                ? `Jump to ${STATUS_LABELS[key]} (${count})`
+                : `${STATUS_LABELS[key]}: 0`;
+            const baseClass = idx === 0 ? 'todo-stat todo-stat-first' : 'todo-stat';
+            btn.style_class = clickable
+                ? `${baseClass} todo-stat-clickable`
+                : `${baseClass} todo-stat-empty`;
+        });
 
         this._updateBanner();
         this._updateUndoBar();
         this._resetEditActors();
         this._drag.beginRenderPass();
+        this._groupBoxes.clear();
         this._listBox.destroy_all_children();
 
         if (this._store.items.length === 0 && !this._drag.isActive) {
@@ -750,6 +781,7 @@ export class TodoIndicator extends PanelMenu.Button {
             }
 
             this._drag.registerGroup(group.key, groupBox, cardEntries);
+            this._groupBoxes.set(group.key, groupBox);
             this._listBox.add_child(groupBox);
         }
     }
@@ -1126,10 +1158,42 @@ export class TodoIndicator extends PanelMenu.Button {
         return btn;
     }
 
+    _stopScrollAnimation() {
+        this._scrollView?.get_vadjustment()?.remove_transition('value');
+    }
+
+    _scrollToStatusGroup(statusKey) {
+        if (this._drag.isActive)
+            return;
+        const groupBox = this._groupBoxes.get(statusKey);
+        if (!groupBox)
+            return;
+
+        const vadj = this._scrollView?.get_vadjustment();
+        if (!vadj)
+            return;
+
+        const targetY = groupBox.get_allocation_box().y1;
+        const maxScroll = Math.max(0, vadj.upper - vadj.page_size);
+        const clampedY = Math.max(0, Math.min(targetY, maxScroll));
+
+        vadj.remove_transition('value');
+        vadj.ease(clampedY, {
+            duration: STATUS_SCROLL_DURATION_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
     _onDestroy() {
+        this._stopScrollAnimation();
         this._drag.cleanup();
         this.menu?.disconnectObject(this);
         this.menu?.actor?.disconnectObject(this);
+        for (const btn of Object.values(this._statButtons ?? {}))
+            btn.disconnectObject(this);
+        this._statButtons = null;
+        this._groupBoxes?.clear();
+        this._groupBoxes = null;
         this._entry?.disconnectObject(this);
         this._entry?.clutter_text?.disconnectObject(this);
         this._bannerBody?.disconnectObject(this);
