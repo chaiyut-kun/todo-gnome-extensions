@@ -140,7 +140,6 @@
     width: 4px;
     height: 14px;
     border-radius: 2px;
-    margin-top: 4px;
 }
 
 .todo-priority-low {
@@ -282,7 +281,6 @@
 .todo-dot {
     width: 6px;
     height: 6px;
-    margin-top: 7px;
     border-radius: 3px;
 }
 

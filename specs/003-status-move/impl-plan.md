@@ -270,3 +270,24 @@ git commit -m "feat(ui): add whole-row pointer-threshold drag-and-drop"
 git add extension/stylesheet.css extension/ui/todoIndicator.js specs/003-status-move/
 git commit -m "feat(ui): widen popover by 20% and increase font sizes by 4px"
 ```
+
+---
+
+### Task 6 `[AI · Antigravity]`: Multi-line Text Wrapping (`4px` Line Spacing) & Row Vertical Centering (`extension/ui/todoIndicator.js`, `extension/stylesheet.css`)
+
+**Files:**
+- Modify: `extension/ui/todoIndicator.js`
+- Modify: `extension/stylesheet.css`
+
+- [x] **Step 1: Add `4px` Pango inter-line spacing and soft-wrap helpers in `extension/ui/todoIndicator.js`**
+  - Apply `line_wrap = true`, `Pango.WrapMode.WORD_CHAR`, `Pango.EllipsizeMode.NONE`, and `Pango.Layout.set_spacing(4 * Pango.SCALE)` (re-applied on `notify::text`, `text-changed`, `notify::allocation`, and `style-changed`) to `TodoItem` card `title`, Inline Composer `St.Entry`, Inline Edit `St.Entry`, and Warning/Error Banner body.
+  - Keep `Enter` (`Return` / `KP_Enter`) submitting immediately in both `St.Entry` inputs (`single_line_mode = false`, soft-wrap only, auto-growing height, no literal `\n`).
+- [x] **Step 2: Vertically center `TodoItem` card row controls (`extension/ui/todoIndicator.js`, `extension/stylesheet.css`)**
+  - Align `checkboxBtn`, `todo-dot`, `priorityDot`, `priorityTooltip`, and `actionsBox` with `Clutter.ActorAlign.CENTER` (while keeping `row`, `bodyBtn`, `bodyContent`, and `titleLabel` at `Clutter.ActorAlign.FILL` so multi-line rows expand to full height) for both 1-line and multi-line rows.
+  - Remove manual `margin-top` offsets from `.todo-dot` and `.todo-priority-dot` in `extension/stylesheet.css`.
+- [x] **Step 3: Run `make check` and visually verify in GNOME Shell 50 `--devkit` (`make proof SCENARIO=003_text_wrap` + `003_status_move`) before committing**
+
+```bash
+git add extension/stylesheet.css extension/ui/todoIndicator.js specs/003-status-move/
+git commit -m "feat(ui): add 4px wrapped line spacing and center item row controls"
+```
