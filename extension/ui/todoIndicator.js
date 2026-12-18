@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -15,13 +16,21 @@ import {
     updateTodo,
     deleteTodo,
     restoreTodo,
+    moveTodo,
+    toggleTodoDone,
+    toggleTodoInProgress,
+    stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
 } from '../core/todoModel.js';
 import { UndoStack } from '../core/undoStack.js';
 import { saveStoreAtomic } from '../core/storage.js';
+import { DragController } from './dragController.js';
 
 const COMPOSER_DEFAULT_HINT = 'Enter to save · Esc to cancel';
+const LINE_SPACING_PX = 4;
+const STATUS_SCROLL_DURATION_MS = 500;
+const COPY_FEEDBACK_MS = 1500;
 
 function statusSlug(status) {
     return status.replace('_', '-');
@@ -49,6 +58,7 @@ export class TodoIndicator extends PanelMenu.Button {
             : this._buildLoadBanner(initialLoadResult);
         this._composerOpen = false;
         this._composerError = null;
+        this._copyFeedbackTimerId = 0;
         this._undoStack = new UndoStack();
         this._edit = {
             itemId: null,
@@ -58,8 +68,17 @@ export class TodoIndicator extends PanelMenu.Button {
             card: null,
             hint: null,
         };
-
         this._buildMenuLayout();
+        this._drag = new DragController({
+            scrollView: this._scrollView,
+            onBeforeStart: () => this._dismissTransientEditors(),
+            onMove: (itemId, targetStatus, targetIndex) => {
+                const result = moveTodo(this._store, itemId, targetStatus, targetIndex);
+                if (result.ok && result.changed)
+                    this._commitStore(result.store, 'Could not move task');
+            },
+            onRender: () => this._renderAndFocusMenu(),
+        });
         this._connectSignals();
         this._render();
     }
@@ -110,11 +129,13 @@ export class TodoIndicator extends PanelMenu.Button {
             style_class: 'todo-overview',
         });
         this._statNumLabels = {};
+        this._statButtons = {};
+        this._groupBoxes = new Map();
         STATUS_ORDER.forEach((key, idx) => {
-            const stat = new St.BoxLayout({
+            const statContent = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
-                style_class: idx === 0 ? 'todo-stat todo-stat-first' : 'todo-stat',
-                x_expand: true,
+                style_class: 'todo-stat-content',
+                x_align: Clutter.ActorAlign.START,
             });
             const numLabel = new St.Label({
                 text: '0',
@@ -124,10 +145,24 @@ export class TodoIndicator extends PanelMenu.Button {
                 text: STATUS_LABELS[key].toUpperCase(),
                 style_class: 'todo-stat-label',
             });
-            stat.add_child(numLabel);
-            stat.add_child(lbl);
-            overview.add_child(stat);
+            statContent.add_child(numLabel);
+            statContent.add_child(lbl);
+
+            const statBtn = new St.Button({
+                style_class: idx === 0
+                    ? 'todo-stat todo-stat-first todo-stat-empty'
+                    : 'todo-stat todo-stat-empty',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.FILL,
+                reactive: false,
+                can_focus: false,
+                accessible_name: `${STATUS_LABELS[key]}: 0`,
+                child: statContent,
+            });
+            statBtn.connectObject('clicked', () => this._scrollToStatusGroup(key), this);
+            overview.add_child(statBtn);
             this._statNumLabels[key] = numLabel;
+            this._statButtons[key] = statBtn;
         });
         this._rootBox.add_child(overview);
 
@@ -232,6 +267,7 @@ export class TodoIndicator extends PanelMenu.Button {
             can_focus: true,
             x_expand: true,
         });
+        this._enableEntryWrap(this._entry, () => this._submitComposer());
         this._composerBox.add_child(this._entry);
 
         const composerFooter = new St.BoxLayout({
@@ -273,6 +309,14 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         footer.add_child(this._newBtn);
 
+        this._copyFeedbackLabel = new St.Label({
+            text: 'Copied!',
+            style_class: 'todo-copy-feedback',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        footer.add_child(this._copyFeedbackLabel);
+
         const hints = new St.BoxLayout({
             style_class: 'todo-footer-hints',
             y_align: Clutter.ActorAlign.CENTER,
@@ -297,10 +341,10 @@ export class TodoIndicator extends PanelMenu.Button {
             'open-state-changed',
             (_menu, isOpen) => {
                 if (!isOpen) {
-                    if (this._composerOpen)
-                        this._closeComposer();
-                    if (this._edit.itemId !== null)
-                        this._clearEditState();
+                    this._stopScrollAnimation();
+                    this._clearCopyFeedback();
+                    this._drag.cleanup();
+                    this._dismissTransientEditors();
                     if (!this._undoStack.isEmpty) {
                         this._undoStack.clear();
                         this._updateUndoBar();
@@ -325,6 +369,9 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _onMenuCapturedEvent(_actor, event) {
+        if (this._drag.handleCapturedEvent(event) === Clutter.EVENT_STOP)
+            return Clutter.EVENT_STOP;
+
         if (event.type() !== Clutter.EventType.KEY_PRESS)
             return Clutter.EVENT_PROPAGATE;
 
@@ -484,6 +531,7 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _resetEditActors() {
+        this._edit.entry?.disconnectObject(this);
         this._edit.entry?.clutter_text?.disconnectObject(this);
         this._edit.entry = null;
         this._edit.card = null;
@@ -622,31 +670,114 @@ export class TodoIndicator extends PanelMenu.Button {
         this._renderAndFocusMenu();
     }
 
+    _dismissTransientEditors() {
+        const hadTransientEditor = this._edit.itemId !== null || this._composerOpen;
+        if (this._edit.itemId !== null)
+            this._clearEditState();
+        if (this._composerOpen)
+            this._closeComposer();
+        return hadTransientEditor;
+    }
+
+    _toggleDone(itemId) {
+        this._applyStatusResult(toggleTodoDone(this._store, itemId));
+    }
+
+    _toggleInProgress(itemId) {
+        this._applyStatusResult(toggleTodoInProgress(this._store, itemId));
+    }
+
+    _copyItemTitle(title) {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, title);
+        this._showCopyFeedback();
+    }
+
+    _showCopyFeedback() {
+        this._clearCopyFeedback();
+        this._copyFeedbackLabel?.show();
+        this._copyFeedbackTimerId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            COPY_FEEDBACK_MS,
+            () => {
+                this._copyFeedbackTimerId = 0;
+                this._copyFeedbackLabel?.hide();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _clearCopyFeedback() {
+        if (this._copyFeedbackTimerId !== 0) {
+            GLib.source_remove(this._copyFeedbackTimerId);
+            this._copyFeedbackTimerId = 0;
+        }
+        this._copyFeedbackLabel?.hide();
+    }
+
+    _stepStatus(itemId, direction) {
+        this._applyStatusResult(stepTodoStatus(this._store, itemId, direction));
+    }
+
+    _applyStatusResult(result) {
+        this._drag.cleanup();
+        const hadTransientEditor = this._dismissTransientEditors();
+
+        if (!result.ok || result.changed === false) {
+            if (hadTransientEditor)
+                this._renderAndFocusMenu();
+            return;
+        }
+
+        if (!this._commitStore(result.store, 'Could not update task status')) {
+            if (hadTransientEditor)
+                this._renderAndFocusMenu();
+            return;
+        }
+
+        this._renderAndFocusMenu();
+    }
+
     _render() {
         const counts = getStatusCounts(this._store.items);
         this._totalLabel.text = `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}`;
 
-        for (const key of STATUS_ORDER) {
+        STATUS_ORDER.forEach((key, idx) => {
             const label = this._statNumLabels[key];
+            const btn = this._statButtons[key];
             const count = counts[key];
             const colorClass = `todo-stat-num-${statusSlug(key)}`;
             label.text = String(count);
             label.style_class = count === 0
                 ? 'todo-stat-num todo-stat-num-zero'
                 : `todo-stat-num ${colorClass}`;
-        }
+
+            const clickable = count > 0;
+            btn.reactive = clickable;
+            btn.can_focus = clickable;
+            btn.accessible_name = clickable
+                ? `Jump to ${STATUS_LABELS[key]} (${count})`
+                : `${STATUS_LABELS[key]}: 0`;
+            const baseClass = idx === 0 ? 'todo-stat todo-stat-first' : 'todo-stat';
+            btn.style_class = clickable
+                ? `${baseClass} todo-stat-clickable`
+                : `${baseClass} todo-stat-empty`;
+        });
 
         this._updateBanner();
         this._updateUndoBar();
         this._resetEditActors();
+        this._drag.beginRenderPass();
+        this._groupBoxes.clear();
         this._listBox.destroy_all_children();
 
-        if (this._store.items.length === 0) {
+        if (this._store.items.length === 0 && !this._drag.isActive) {
             this._listBox.add_child(this._buildEmptyState());
             return;
         }
 
-        const groups = groupTodosByStatus(this._store.items);
+        const groups = groupTodosByStatus(this._store.items, {
+            includeEmpty: this._drag.isActive,
+        });
         for (const group of groups) {
             const groupBox = new St.BoxLayout({
                 orientation: Clutter.Orientation.VERTICAL,
@@ -672,47 +803,76 @@ export class TodoIndicator extends PanelMenu.Button {
             }));
             groupBox.add_child(groupHeader);
 
-            for (const item of group.items) {
-                if (item.id === this._edit.itemId)
-                    groupBox.add_child(this._buildEditCard(item));
-                else
-                    groupBox.add_child(this._buildItemCard(group, item));
+            const cardEntries = [];
+            if (group.items.length === 0 && this._drag.isActive) {
+                groupBox.add_child(new St.Label({
+                    text: `Drop here to move to ${group.label}`,
+                    style_class: 'todo-group-drop-empty',
+                    x_expand: true,
+                }));
+            } else {
+                for (const item of group.items) {
+                    if (item.id === this._edit.itemId) {
+                        groupBox.add_child(this._buildEditCard(item));
+                    } else {
+                        const row = this._buildItemCard(group, item);
+                        if (this._drag.isActive && item.id === this._drag.draggedItemId)
+                            row.add_style_class_name('todo-card-dragging');
+                        groupBox.add_child(row);
+                        cardEntries.push({ itemId: item.id, row });
+                    }
+                }
             }
 
+            this._drag.registerGroup(group.key, groupBox, cardEntries);
+            this._groupBoxes.set(group.key, groupBox);
             this._listBox.add_child(groupBox);
         }
     }
 
     _buildItemCard(group, item) {
+        const isDone = item.status === 'done';
         const row = new St.BoxLayout({
-            style_class: 'todo-card',
+            style_class: isDone ? 'todo-card todo-card-done' : 'todo-card',
             x_expand: true,
             reactive: true,
             track_hover: true,
-            y_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.FILL,
         });
+
+        const checkboxBtn = new St.Button({
+            style_class: isDone ? 'todo-checkbox todo-checkbox-checked' : 'todo-checkbox',
+            accessible_name: isDone ? 'Mark task as in progress' : 'Mark task as done',
+            y_align: Clutter.ActorAlign.CENTER,
+            child: new St.Icon({
+                icon_name: isDone ? 'checkbox-checked-symbolic' : 'checkbox-symbolic',
+                icon_size: 14,
+            }),
+        });
+        checkboxBtn.connectObject('clicked', () => this._toggleDone(item.id), this);
 
         const bodyContent = new St.BoxLayout({
             style: 'spacing: 8px;',
             x_expand: true,
+            y_align: Clutter.ActorAlign.FILL,
         });
         bodyContent.add_child(new St.Widget({
             style_class: `todo-dot todo-dot-${statusSlug(group.key)}`,
-            y_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
         }));
 
         const priorityLabelText = PRIORITY_LABELS[item.priority] ?? item.priority;
         const priorityDot = new St.Widget({
             style_class: `todo-priority-dot todo-priority-${item.priority}`,
             accessible_name: `Priority: ${priorityLabelText}`,
-            y_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
             reactive: true,
             track_hover: true,
         });
         const priorityTooltip = new St.Label({
             text: priorityLabelText,
             style_class: 'todo-priority-tooltip',
-            y_align: Clutter.ActorAlign.START,
+            y_align: Clutter.ActorAlign.CENTER,
             visible: false,
         });
         priorityDot.connectObject(
@@ -737,6 +897,7 @@ export class TodoIndicator extends PanelMenu.Button {
             text: item.title,
             style_class: 'todo-card-title',
             x_expand: true,
+            y_align: Clutter.ActorAlign.FILL,
         });
         this._enableLabelWrap(titleLabel);
         bodyContent.add_child(titleLabel);
@@ -746,15 +907,72 @@ export class TodoIndicator extends PanelMenu.Button {
             child: bodyContent,
             x_expand: true,
             x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.FILL,
         });
-        bodyBtn.connectObject('clicked', () => this._startEditing(item.id), this);
+        bodyBtn.connectObject(
+            'button-press-event',
+            (_actor, event) => {
+                if (this._edit.itemId === item.id)
+                    return Clutter.EVENT_PROPAGATE;
+                if (event.get_button() === Clutter.BUTTON_SECONDARY) {
+                    const state = event.get_state();
+                    if ((state & Clutter.ModifierType.MOD1_MASK) !== 0) {
+                        this._copyItemTitle(item.title);
+                        return Clutter.EVENT_STOP;
+                    }
+                    if ((state & Clutter.ModifierType.SHIFT_MASK) !== 0) {
+                        this._toggleInProgress(item.id);
+                        return Clutter.EVENT_STOP;
+                    }
+                    return Clutter.EVENT_PROPAGATE;
+                }
+                this._drag.startCandidate(item, row, event);
+                return Clutter.EVENT_PROPAGATE;
+            },
+            'button-release-event',
+            (_actor, event) => {
+                if (event.get_button() === Clutter.BUTTON_SECONDARY) {
+                    const state = event.get_state();
+                    if ((state & (Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SHIFT_MASK)) !== 0)
+                        return Clutter.EVENT_STOP;
+                }
+                return Clutter.EVENT_PROPAGATE;
+            },
+            'clicked',
+            () => {
+                if (this._drag.consumeSuppressedClick())
+                    return;
+                this._startEditing(item.id);
+            },
+            this
+        );
+
+        const canMoveUp = item.status !== 'todo';
+        const canMoveDown = item.status !== 'done';
+
+        const actionsBox = new St.BoxLayout({
+            style_class: 'todo-card-actions',
+            opacity: 0,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+
+        const moveUpBtn = this._buildActionButton(
+            'go-up-symbolic',
+            'Move status up',
+            canMoveUp,
+            () => this._stepStatus(item.id, 'up')
+        );
+        const moveDownBtn = this._buildActionButton(
+            'go-down-symbolic',
+            'Move status down',
+            canMoveDown,
+            () => this._stepStatus(item.id, 'down')
+        );
 
         const deleteBtn = new St.Button({
             style_class: 'todo-card-delete',
             accessible_name: 'Delete task',
-            opacity: 0,
             reactive: false,
-            y_align: Clutter.ActorAlign.START,
             child: new St.Icon({
                 icon_name: 'user-trash-symbolic',
                 icon_size: 14,
@@ -762,19 +980,43 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         deleteBtn.connectObject('clicked', () => this._deleteItem(item.id), this);
 
+        actionsBox.add_child(moveUpBtn);
+        actionsBox.add_child(moveDownBtn);
+        actionsBox.add_child(deleteBtn);
+
         row.connectObject('notify::hover', () => {
             const hovered = row.hover;
             if (hovered)
                 row.add_style_class_name('todo-card-hovered');
             else
                 row.remove_style_class_name('todo-card-hovered');
-            deleteBtn.opacity = hovered ? 255 : 0;
+            actionsBox.opacity = hovered ? 255 : 0;
+            moveUpBtn.reactive = hovered && canMoveUp;
+            moveDownBtn.reactive = hovered && canMoveDown;
             deleteBtn.reactive = hovered;
         }, this);
 
+        row.add_child(checkboxBtn);
         row.add_child(bodyBtn);
-        row.add_child(deleteBtn);
+        row.add_child(actionsBox);
         return row;
+    }
+
+    _buildActionButton(iconName, accessibleName, enabled, onClick) {
+        const btn = new St.Button({
+            style_class: enabled ? 'todo-card-action' : 'todo-card-action todo-card-action-disabled',
+            accessible_name: accessibleName,
+            reactive: false,
+            child: new St.Icon({
+                icon_name: iconName,
+                icon_size: 14,
+            }),
+        });
+        btn.connectObject('clicked', () => {
+            if (enabled)
+                onClick();
+        }, this);
+        return btn;
     }
 
     _buildEditCard(item) {
@@ -793,6 +1035,7 @@ export class TodoIndicator extends PanelMenu.Button {
             can_focus: true,
             x_expand: true,
         });
+        this._enableEntryWrap(entry, () => this._submitEdit());
         this._edit.entry = entry;
         card.add_child(entry);
 
@@ -906,10 +1149,58 @@ export class TodoIndicator extends PanelMenu.Button {
         return empty;
     }
 
+    _applyLineSpacing(clutterText) {
+        const layout = clutterText.get_layout();
+        if (!layout)
+            return;
+        const spacing = LINE_SPACING_PX * Pango.SCALE;
+        if (layout.get_spacing() !== spacing) {
+            layout.set_spacing(spacing);
+            clutterText.queue_relayout();
+        }
+    }
+
+    _enableTextWrap(clutterText, widget) {
+        clutterText.line_wrap = true;
+        clutterText.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
+        clutterText.ellipsize = Pango.EllipsizeMode.NONE;
+        this._applyLineSpacing(clutterText);
+        clutterText.connectObject(
+            'notify::text',
+            () => this._applyLineSpacing(clutterText),
+            'text-changed',
+            () => this._applyLineSpacing(clutterText),
+            'notify::allocation',
+            () => this._applyLineSpacing(clutterText),
+            this
+        );
+        widget.connectObject(
+            'style-changed',
+            () => this._applyLineSpacing(clutterText),
+            this
+        );
+    }
+
     _enableLabelWrap(label) {
-        label.clutter_text.line_wrap = true;
-        label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
-        label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
+        this._enableTextWrap(label.clutter_text, label);
+    }
+
+    _enableEntryWrap(entry, onSubmit) {
+        const clutterText = entry.clutter_text;
+        clutterText.single_line_mode = false;
+        this._enableTextWrap(clutterText, entry);
+        clutterText.connectObject(
+            'key-press-event',
+            (_actor, event) => {
+                const symbol = event.get_key_symbol();
+                if (symbol === Clutter.KEY_Return || symbol === Clutter.KEY_KP_Enter) {
+                    onSubmit();
+                    return Clutter.EVENT_STOP;
+                }
+                return Clutter.EVENT_PROPAGATE;
+            },
+            this
+        );
     }
 
     _createNewTaskButton(styleClass, extraProps = {}) {
@@ -933,10 +1224,47 @@ export class TodoIndicator extends PanelMenu.Button {
         return btn;
     }
 
+    _stopScrollAnimation() {
+        this._scrollView?.get_vadjustment()?.remove_transition('value');
+    }
+
+    _scrollToStatusGroup(statusKey) {
+        if (this._drag.isActive)
+            return;
+        const groupBox = this._groupBoxes.get(statusKey);
+        if (!groupBox)
+            return;
+
+        const vadj = this._scrollView?.get_vadjustment();
+        if (!vadj)
+            return;
+
+        const targetY = groupBox.get_allocation_box().y1;
+        const maxScroll = Math.max(0, vadj.upper - vadj.page_size);
+        const clampedY = Math.max(0, Math.min(targetY, maxScroll));
+
+        vadj.remove_transition('value');
+        vadj.ease(clampedY, {
+            duration: STATUS_SCROLL_DURATION_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    }
+
     _onDestroy() {
+        this._stopScrollAnimation();
+        this._clearCopyFeedback();
+        this._drag.cleanup();
         this.menu?.disconnectObject(this);
         this.menu?.actor?.disconnectObject(this);
+        for (const btn of Object.values(this._statButtons ?? {}))
+            btn.disconnectObject(this);
+        this._statButtons = null;
+        this._groupBoxes?.clear();
+        this._groupBoxes = null;
+        this._entry?.disconnectObject(this);
         this._entry?.clutter_text?.disconnectObject(this);
+        this._bannerBody?.disconnectObject(this);
+        this._bannerBody?.clutter_text?.disconnectObject(this);
         this._clearEditState();
         this._undoBtn?.disconnectObject(this);
         this._dismissBtn?.disconnectObject(this);

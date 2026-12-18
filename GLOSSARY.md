@@ -31,3 +31,11 @@ _Avoid_: Tray icon, applet, widget
 **Todo Popover**:
 The floating menu anchored to the **Panel Indicator** where the user views **StatusGroup**s and captures new **TodoItem**s.
 _Avoid_: Dropdown, modal, dialog, popup
+
+**UndoAction**:
+An ephemeral in-memory snapshot (`{ item, groupIndex }`) recording a deleted **TodoItem** and its 0-based position within its **StatusGroup** for restoration.
+_Avoid_: History entry, rollback record, tombstones
+
+**UndoStack**:
+An ephemeral LIFO stack of **UndoAction** entries maintained while the **Todo Popover** is open and cleared when it closes or the extension disables.
+_Avoid_: History buffer, redo queue, undo log
