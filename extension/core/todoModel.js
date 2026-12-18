@@ -298,6 +298,20 @@ function findPriorityInsertGroupIndex(items, movedId, targetStatus, priority) {
     return insertIndex === -1 ? targetItems.length : insertIndex;
 }
 
+function _toggleTodoTargetStatus(store, id, resolveTargetStatus) {
+    const item = store.items.find(entry => entry.id === id);
+    if (!item)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const targetStatus = resolveTargetStatus(item);
+    const targetGroupIndex = findPriorityInsertGroupIndex(store.items, id, targetStatus, item.priority);
+    const moved = moveTodo(store, id, targetStatus, targetGroupIndex);
+    if (!moved.ok)
+        return moved;
+
+    return { ok: true, store: moved.store, item: moved.item };
+}
+
 /**
  * Pure function: toggles a TodoItem between Done and In Progress, placing it at the top of its Priority tier.
  * @param {TodoStore} store
@@ -305,17 +319,18 @@ function findPriorityInsertGroupIndex(items, movedId, targetStatus, priority) {
  * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
  */
 export function toggleTodoDone(store, id) {
-    const item = store.items.find(entry => entry.id === id);
-    if (!item)
-        return { ok: false, error: NOT_FOUND_ERROR };
+    return _toggleTodoTargetStatus(store, id, item => (item.status === 'done' ? 'in_progress' : 'done'));
+}
 
-    const targetStatus = item.status === 'done' ? 'in_progress' : 'done';
-    const targetGroupIndex = findPriorityInsertGroupIndex(store.items, id, targetStatus, item.priority);
-    const moved = moveTodo(store, id, targetStatus, targetGroupIndex);
-    if (!moved.ok)
-        return moved;
-
-    return { ok: true, store: moved.store, item: moved.item };
+/**
+ * Pure function: toggles a TodoItem into In Progress (from To Do / Done) or back to To Do (from In Progress),
+ * placing it at the top of its Priority tier.
+ * @param {TodoStore} store
+ * @param {string} id
+ * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
+ */
+export function toggleTodoInProgress(store, id) {
+    return _toggleTodoTargetStatus(store, id, item => (item.status === 'in_progress' ? 'todo' : 'in_progress'));
 }
 
 /**

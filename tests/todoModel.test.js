@@ -13,6 +13,7 @@ import {
     restoreTodo,
     moveTodo,
     toggleTodoDone,
+    toggleTodoInProgress,
     stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
@@ -617,6 +618,61 @@ test('toggleTodoDone places moved item at the top of its Priority tier', () => {
 test('toggleTodoDone rejects unknown id', () => {
     const store = { version: 1, items: [makeItem({ id: 'a' })] };
     const result = toggleTodoDone(store, 'missing');
+    assertEqual(result.ok, false);
+    assertEqual(result.error, 'Todo item not found');
+});
+
+test('toggleTodoInProgress moves todo/done to in_progress and in_progress back to todo', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'a', status: 'todo' }),
+            makeItem({ id: 'b', status: 'done' }),
+        ],
+    };
+
+    const fromTodo = toggleTodoInProgress(store, 'a');
+    assertEqual(fromTodo.ok, true);
+    assertEqual(fromTodo.item.status, 'in_progress');
+
+    const fromDone = toggleTodoInProgress(fromTodo.store, 'b');
+    assertEqual(fromDone.ok, true);
+    assertEqual(fromDone.item.status, 'in_progress');
+
+    const toggleOff = toggleTodoInProgress(fromDone.store, 'a');
+    assertEqual(toggleOff.ok, true);
+    assertEqual(toggleOff.item.status, 'todo');
+});
+
+test('toggleTodoInProgress places moved item at the top of its Priority tier', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'ip-high-old', status: 'in_progress', priority: 'high' }),
+            makeItem({ id: 'ip-low', status: 'in_progress', priority: 'low' }),
+            makeItem({ id: 't-med', status: 'todo', priority: 'medium' }),
+            makeItem({ id: 'd-high-new', status: 'done', priority: 'high' }),
+        ],
+    };
+
+    const medMoved = toggleTodoInProgress(store, 't-med');
+    assertEqual(medMoved.ok, true);
+    assertDeepEqual(
+        groupTodosByStatus(medMoved.store.items)[0].items.map(i => i.id),
+        ['ip-high-old', 't-med', 'ip-low']
+    );
+
+    const highMoved = toggleTodoInProgress(medMoved.store, 'd-high-new');
+    assertEqual(highMoved.ok, true);
+    assertDeepEqual(
+        groupTodosByStatus(highMoved.store.items)[0].items.map(i => i.id),
+        ['d-high-new', 'ip-high-old', 't-med', 'ip-low']
+    );
+});
+
+test('toggleTodoInProgress rejects unknown id', () => {
+    const store = { version: 1, items: [makeItem({ id: 'a' })] };
+    const result = toggleTodoInProgress(store, 'missing');
     assertEqual(result.ok, false);
     assertEqual(result.error, 'Todo item not found');
 });
