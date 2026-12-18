@@ -346,3 +346,70 @@ git commit -m "feat(ui): scroll to StatusGroup with 0.5s ease on Overview Bar cl
 git add tests/ui/003_status_jump.py
 git commit -m "test(ui): add headless proof scenario for Overview Bar status jump"
 ```
+
+---
+
+### Task 9 `[AI · opencode]`: Pure Core `toggleTodoInProgress(store, id)` (TDD) (`extension/core/todoModel.js`, `tests/todoModel.test.js`)
+
+**Files:**
+- Modify: `extension/core/todoModel.js`
+- Modify: `tests/todoModel.test.js`
+
+**Steps (strict TDD):**
+1. Add failing unit tests in `tests/todoModel.test.js` (importing `toggleTodoInProgress` from `../extension/core/todoModel.js`):
+   - `toggleTodoInProgress moves todo/done to in_progress and in_progress back to todo`
+   - `toggleTodoInProgress places moved item at the top of its Priority tier`
+   - `toggleTodoInProgress rejects unknown id`
+2. Run `gjs -m tests/runner.js` and confirm the new tests fail.
+3. Implement `toggleTodoInProgress(store, id)` in `extension/core/todoModel.js` right after `toggleTodoDone`, using `findPriorityInsertGroupIndex` and `moveTodo` (`targetStatus = item.status === 'in_progress' ? 'todo' : 'in_progress'`).
+4. Run `make check` and confirm all 58 tests pass.
+5. Commit:
+
+```bash
+git add extension/core/todoModel.js tests/todoModel.test.js
+git commit -m "feat(core): add toggleTodoInProgress with priority placement"
+```
+
+---
+
+### Task 10 `[AI · Antigravity]`: `Alt+Right-Click` Copy & `Shift+Right-Click` Toggle `In Progress` (`extension/ui/todoIndicator.js`, `extension/stylesheet.css`)
+
+**Files:**
+- Modify: `extension/ui/todoIndicator.js`
+- Modify: `extension/stylesheet.css`
+
+- [ ] **Step 1**: Import `GLib` and `toggleTodoInProgress`; add `COPY_FEEDBACK_MS = 1500` and `_copyFeedbackLabel` in Footer Dock + `.todo-copy-feedback` in `extension/stylesheet.css`.
+- [ ] **Step 2**: Implement `_copyItemTitle(title)`, `_showCopyFeedback()`, `_clearCopyFeedback()`, and `_toggleInProgress(itemId)` with timer cleanup in `open-state-changed` (`!isOpen`) and `_onDestroy()`.
+- [ ] **Step 3**: Intercept `Clutter.BUTTON_SECONDARY` with `MOD1_MASK` (Alt) / `SHIFT_MASK` (Shift) on `bodyBtn` (`button-press-event` & `button-release-event`) returning `Clutter.EVENT_STOP` without triggering edit or drag.
+- [ ] **Step 4**: Run `make check` and commit cleanly before Task 11.
+
+```bash
+git add extension/ui/todoIndicator.js extension/stylesheet.css
+git commit -m "feat(ui): add Alt+Right-Click copy and Shift+Right-Click In Progress toggle"
+```
+
+---
+
+### Task 11 `[AI · opencode]`: Headless UI Proof Scenario (`tests/ui/003_right_click_actions.py`)
+
+**Files:**
+- Create: `tests/ui/003_right_click_actions.py`
+
+**Context & Conventions (self-contained):**
+- Follow `tests/ui/003_status_jump.py` and `scripts/ui-proof/driver.py`.
+- `ctx.eval_json(code)` wraps `code` inside `(() => { ... })()` automatically — write a `return ...;` statement directly.
+- Query stage actors via `globalThis.__proofWalk(global.stage, pred)` and `globalThis.__proofRect(actor)`.
+- Simulate secondary button with modifier using `globalThis.__proofPtr.notify_button(...)` or Clutter event helpers / `ptr_move` + `Clutter.VirtualInputDevice` (`Shift_L` / `Alt_L` hold + `BUTTON_SECONDARY` press/release).
+- Read clipboard text via `St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, ...)` (callback-based) or check `.todo-copy-feedback` visibility & text (`'Copied!'`).
+
+**Requirements:**
+1. Export `SEED_STORE` with items in `todo`, `in_progress`, and `done`.
+2. Verify:
+   - `Alt + Right Click` copies `title` to `CLIPBOARD`, shows `.todo-copy-feedback`, keeps `Todo Popover` open, and does not open inline edit.
+   - `Shift + Right Click` moves `todo` → `in_progress`, `in_progress` → `todo`, and `done` → `in_progress` (priority-ordered) and persists to `TodoStore`.
+3. Run `make check` and commit:
+
+```bash
+git add tests/ui/003_right_click_actions.py
+git commit -m "test(ui): add headless proof scenario for right-click shortcuts"
+```
