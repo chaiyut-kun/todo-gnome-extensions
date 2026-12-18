@@ -1,0 +1,291 @@
+import Clutter from 'gi://Clutter';
+import St from 'gi://St';
+
+import { getSubtaskProgress } from '../core/todoModel.js';
+
+/**
+ * Build the always-visible chevron + `completed/total` badge button for a TodoItem with >= 1 subtask.
+ */
+export function buildSubtaskToggleButton({ item, expanded, owner, onToggle }) {
+    const { completed, total } = getSubtaskProgress(item);
+    const allDone = total > 0 && completed === total;
+
+    const inner = new St.BoxLayout({
+        style_class: 'todo-subtask-toggle-inner',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    inner.add_child(new St.Icon({
+        icon_name: expanded ? 'pan-down-symbolic' : 'pan-end-symbolic',
+        icon_size: 12,
+        style_class: 'todo-subtask-toggle-chevron',
+        y_align: Clutter.ActorAlign.CENTER,
+    }));
+    inner.add_child(new St.Label({
+        text: `${completed}/${total}`,
+        style_class: allDone ? 'todo-subtask-count todo-subtask-count-done' : 'todo-subtask-count',
+        y_align: Clutter.ActorAlign.CENTER,
+    }));
+
+    const btn = new St.Button({
+        style_class: expanded
+            ? 'todo-subtask-toggle-btn todo-subtask-toggle-btn-active'
+            : 'todo-subtask-toggle-btn',
+        accessible_name: expanded ? `Collapse subtasks (${completed}/${total})` : `Expand subtasks (${completed}/${total})`,
+        y_align: Clutter.ActorAlign.CENTER,
+        child: inner,
+    });
+    btn.connectObject('clicked', () => onToggle(), owner);
+    return btn;
+}
+
+/**
+ * Build the expanded subtask toggle list section (rows, inline edit, and inline add entry).
+ */
+export function buildSubtaskSection({ item, subtaskUi, enableLabelWrap, enableEntryWrap, owner, callbacks }) {
+    const section = new St.BoxLayout({
+        orientation: Clutter.Orientation.VERTICAL,
+        style_class: 'todo-subtask-list',
+        x_expand: true,
+    });
+
+    let focusActor = null;
+    const subtasks = Array.isArray(item.subtasks) ? item.subtasks : [];
+
+    for (const subtask of subtasks) {
+        const isEditing = subtaskUi.editingTodoId === item.id && subtaskUi.editingSubtaskId === subtask.id;
+        if (isEditing) {
+            const editEntry = new St.Entry({
+                style_class: 'todo-subtask-inline-entry',
+                text: subtask.title,
+                can_focus: true,
+                x_expand: true,
+            });
+            enableEntryWrap(editEntry, () => callbacks.onCommitEditSubtask(item.id, subtask.id, editEntry.get_text()));
+            section.add_child(editEntry);
+            focusActor = editEntry;
+            continue;
+        }
+
+        const row = new St.BoxLayout({
+            style_class: subtask.done ? 'todo-subtask-row todo-subtask-row-done' : 'todo-subtask-row',
+            x_expand: true,
+            reactive: true,
+            track_hover: true,
+            y_align: Clutter.ActorAlign.FILL,
+        });
+
+        const checkBtn = new St.Button({
+            style_class: subtask.done
+                ? 'todo-subtask-checkbox todo-subtask-checkbox-checked'
+                : 'todo-subtask-checkbox',
+            accessible_name: subtask.done ? `Mark subtask "${subtask.title}" incomplete` : `Mark subtask "${subtask.title}" done`,
+            y_align: Clutter.ActorAlign.CENTER,
+            child: new St.Icon({
+                icon_name: subtask.done ? 'checkbox-checked-symbolic' : 'checkbox-symbolic',
+                icon_size: 12,
+            }),
+        });
+        checkBtn.connectObject('clicked', () => callbacks.onToggleSubtask(item.id, subtask.id), owner);
+
+        const titleLabel = new St.Label({
+            text: subtask.title,
+            style_class: subtask.done ? 'todo-subtask-title todo-subtask-title-done' : 'todo-subtask-title',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.FILL,
+        });
+        enableLabelWrap(titleLabel);
+
+        const titleBtn = new St.Button({
+            style_class: 'todo-subtask-title-btn',
+            accessible_name: `Edit subtask "${subtask.title}"`,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.FILL,
+            child: titleLabel,
+        });
+        titleBtn.connectObject('clicked', () => callbacks.onStartEditSubtask(item.id, subtask.id), owner);
+
+        const deleteBtn = new St.Button({
+            style_class: 'todo-subtask-delete-btn',
+            accessible_name: `Delete subtask "${subtask.title}"`,
+            y_align: Clutter.ActorAlign.CENTER,
+            child: new St.Icon({
+                icon_name: 'window-close-symbolic',
+                icon_size: 12,
+            }),
+        });
+        deleteBtn.connectObject('clicked', () => callbacks.onDeleteSubtask(item.id, subtask.id), owner);
+
+        row.add_child(checkBtn);
+        row.add_child(titleBtn);
+        row.add_child(deleteBtn);
+        section.add_child(row);
+    }
+
+    const addRow = new St.BoxLayout({
+        style_class: 'todo-subtask-add-row',
+        x_expand: true,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const addEntry = new St.Entry({
+        style_class: 'todo-subtask-inline-entry',
+        hint_text: '+ Add subtask...',
+        can_focus: true,
+        x_expand: true,
+    });
+    enableEntryWrap(addEntry, () => callbacks.onAddSubtask(item.id, addEntry.get_text()));
+
+    const addBtn = new St.Button({
+        label: 'Add',
+        style_class: 'todo-subtask-add-btn',
+        accessible_name: 'Add subtask',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    addBtn.connectObject('clicked', () => callbacks.onAddSubtask(item.id, addEntry.get_text()), owner);
+
+    addRow.add_child(addEntry);
+    addRow.add_child(addBtn);
+    section.add_child(addRow);
+
+    if (!focusActor && subtaskUi.focusAddTodoId === item.id)
+        focusActor = addEntry;
+
+    return { section, focusActor };
+}
+
+/**
+ * Build a shared draft subtask editor for Composer (`New`) and Inline Edit.
+ */
+export function buildDraftSubtaskEditor({ initialDrafts = [], enableLabelWrap, enableEntryWrap, owner }) {
+    let drafts = initialDrafts.map(s => ({ ...s }));
+
+    const container = new St.BoxLayout({
+        orientation: Clutter.Orientation.VERTICAL,
+        style_class: 'todo-draft-subtasks',
+        x_expand: true,
+    });
+
+    const listBox = new St.BoxLayout({
+        orientation: Clutter.Orientation.VERTICAL,
+        x_expand: true,
+        style: 'spacing: 3px;',
+    });
+
+    const entryRow = new St.BoxLayout({
+        style_class: 'todo-draft-subtask-entry-row',
+        x_expand: true,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const draftEntry = new St.Entry({
+        style_class: 'todo-subtask-inline-entry',
+        hint_text: '+ Add subtask...',
+        can_focus: true,
+        x_expand: true,
+    });
+
+    const renderList = () => {
+        listBox.destroy_all_children();
+        listBox.visible = drafts.length > 0;
+        drafts.forEach((draft, idx) => {
+            const row = new St.BoxLayout({
+                style_class: 'todo-draft-subtask-row',
+                x_expand: true,
+                y_align: Clutter.ActorAlign.FILL,
+            });
+
+            const checkBtn = new St.Button({
+                style_class: draft.done
+                    ? 'todo-subtask-checkbox todo-subtask-checkbox-checked'
+                    : 'todo-subtask-checkbox',
+                y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({
+                    icon_name: draft.done ? 'checkbox-checked-symbolic' : 'checkbox-symbolic',
+                    icon_size: 12,
+                }),
+            });
+            checkBtn.connectObject('clicked', () => {
+                drafts[idx] = { ...drafts[idx], done: !drafts[idx].done };
+                renderList();
+            }, owner);
+
+            const label = new St.Label({
+                text: draft.title,
+                style_class: draft.done ? 'todo-subtask-title todo-subtask-title-done' : 'todo-subtask-title',
+                x_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            enableLabelWrap(label);
+
+            const removeBtn = new St.Button({
+                style_class: 'todo-subtask-delete-btn',
+                accessible_name: 'Remove draft subtask',
+                y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({
+                    icon_name: 'window-close-symbolic',
+                    icon_size: 12,
+                }),
+            });
+            removeBtn.connectObject('clicked', () => {
+                drafts.splice(idx, 1);
+                renderList();
+                draftEntry.grab_key_focus();
+            }, owner);
+
+            row.add_child(checkBtn);
+            row.add_child(label);
+            row.add_child(removeBtn);
+            listBox.add_child(row);
+        });
+    };
+
+    const addDraftFromEntry = () => {
+        const trimmed = draftEntry.get_text().trim();
+        if (trimmed.length === 0)
+            return false;
+        drafts.push({ title: trimmed, done: false });
+        draftEntry.set_text('');
+        renderList();
+        return true;
+    };
+
+    enableEntryWrap(draftEntry, () => {
+        addDraftFromEntry();
+        draftEntry.grab_key_focus();
+    });
+
+    const addBtn = new St.Button({
+        label: '+',
+        style_class: 'todo-subtask-add-btn',
+        accessible_name: 'Add draft subtask',
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    addBtn.connectObject('clicked', () => {
+        addDraftFromEntry();
+        draftEntry.grab_key_focus();
+    }, owner);
+
+    entryRow.add_child(draftEntry);
+    entryRow.add_child(addBtn);
+
+    container.add_child(listBox);
+    container.add_child(entryRow);
+    renderList();
+
+    return {
+        widget: container,
+        getDrafts: () => {
+            addDraftFromEntry();
+            return drafts.map(d => ({ ...d }));
+        },
+        reset: (next = []) => {
+            drafts = next.map(s => ({ ...s }));
+            draftEntry.set_text('');
+            renderList();
+        },
+        destroy: () => {
+            draftEntry.disconnectObject(owner);
+            draftEntry.clutter_text.disconnectObject(owner);
+            addBtn.disconnectObject(owner);
+        },
+    };
+}
