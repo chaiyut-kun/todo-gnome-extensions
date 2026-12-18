@@ -599,3 +599,161 @@
     border-radius: 1px;
     background-color: #62a0ea;
 }
+
+/* Subtasks Toggle List & Draft Editor (Slice 004) */
+.todo-card-box {
+    spacing: 2px;
+}
+
+.todo-subtask-toggle-btn {
+    padding: 2px 6px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #b7b5ae;
+}
+
+.todo-subtask-toggle-btn:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #f2f1ee;
+}
+
+.todo-subtask-toggle-btn-active {
+    background-color: rgba(98, 160, 234, 0.16);
+    color: #99c1f1;
+}
+
+.todo-subtask-toggle-inner {
+    spacing: 4px;
+}
+
+.todo-subtask-toggle-chevron {
+    font-size: 13px;
+}
+
+.todo-subtask-count {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.todo-subtask-count-done {
+    color: #57e389;
+}
+
+.todo-subtask-list {
+    margin-left: 28px;
+    margin-right: 6px;
+    margin-bottom: 4px;
+    padding-left: 10px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    border-left: 2px solid rgba(255, 255, 255, 0.1);
+    spacing: 3px;
+}
+
+.todo-subtask-row {
+    padding: 3px 6px;
+    border-radius: 6px;
+    spacing: 8px;
+}
+
+.todo-subtask-row:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+.todo-subtask-checkbox {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    color: #9a9892;
+    background-color: transparent;
+}
+
+.todo-subtask-checkbox:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #f2f1ee;
+}
+
+.todo-subtask-checkbox-checked {
+    color: #57e389;
+}
+
+.todo-subtask-checkbox-checked:hover {
+    background-color: rgba(87, 227, 137, 0.14);
+    color: #8ff0a4;
+}
+
+.todo-subtask-title-btn {
+    padding: 0;
+    background-color: transparent;
+}
+
+.todo-subtask-title {
+    font-size: 15px;
+    color: #e4e2dc;
+}
+
+.todo-subtask-title-done {
+    color: #8a8882;
+}
+
+.todo-subtask-delete-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    color: #9a9892;
+    background-color: transparent;
+}
+
+.todo-subtask-delete-btn:hover {
+    background-color: rgba(246, 97, 81, 0.18);
+    color: #f66151;
+}
+
+.todo-subtask-inline-entry {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(98, 160, 234, 0.55);
+    color: #f2f1ee;
+    font-size: 15px;
+}
+
+.todo-subtask-add-row {
+    spacing: 6px;
+    padding-top: 2px;
+}
+
+.todo-subtask-add-btn {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: rgba(98, 160, 234, 0.18);
+    color: #99c1f1;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.todo-subtask-add-btn:hover {
+    background-color: rgba(98, 160, 234, 0.3);
+    color: #ffffff;
+}
+
+.todo-draft-subtasks {
+    spacing: 4px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.todo-draft-subtask-list {
+    spacing: 3px;
+}
+
+.todo-draft-subtask-row {
+    padding: 3px 6px;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.03);
+    spacing: 6px;
+}
+
+.todo-draft-subtask-entry-row {
+    spacing: 6px;
+}

@@ -1,0 +1,2133 @@
+<!doctype html>
+<!--
+  ============================================================================
+  THROWAWAY UI & INTERACTION PROTOTYPE — Slice 004 (004-subtasks)
+  ============================================================================
+  Question this prototype answers
+    How should Subtasks look and behave inside the existing Variant C
+    (Overview + Footer Dock, 539x508px) GNOME Shell To-Do Popover, specifically
+    deciding the 3 open [NEEDS CLARIFICATION] questions in specs/004-subtasks/spec.md:
+      - Q1: Parent TodoItem <-> Subtask Status Sync (A: Independent | B: Auto-Done | C: Bi-directional)
+      - Q2: Toggle List Expand/Collapse Behavior    (A: Multi Ephemeral | B: Accordion | C: Persisted)
+      - Q3: Subtask Creation Entry Point            (A: Inline | B: Edit Form Only | C: Both)
+
+  Design baseline
+    Faithfully mirrors the current production Variant C design in
+    extension/stylesheet.css & extension/ui/todoIndicator.js:
+      - 539px wide, max-height 508px (scroll region max-height 310px)
+      - +4px typography scale (19px title, 17px card, 15px subtasks, soft-wrap)
+      - StatusGroups: To Do -> In Progress -> Done
+      - Card anatomy: [Checkbox] [Status dot] [Priority bar] [Title + Progress pill] [Hover: +/↑/↓/Trash]
+      - Working Inline Edit, Inline Composer (New / `n`), Undo Bar (`Ctrl+Z`), and Popover open/close.
+
+  Notes
+    - Single self-contained file, zero dependencies, pure in-memory state.
+    - URL search params (?q1=A&q2=A&q3=A) persist your chosen combination.
+    - NOT production code. Do not port directly into extension/.
+  ============================================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slice 004 Prototype — Subtasks Toggle List (Variant C)</title>
+<style>
+:root {
+  --st-todo: #62a0ea;
+  --st-doing: #f5c211;
+  --st-done: #57e389;
+  --prio-low: #8e8c86;
+  --prio-med: #ffa348;
+  --prio-high: #ff7b72;
+  --popover-bg: #26262a;
+  --surface-dark: #1c1c1f;
+  --text: #f2f1ee;
+  --text-card: #e9e8e4;
+  --text-dim: #b6b4ae;
+  --text-faint: #8e8c86;
+  --hairline: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.12);
+  --accent: #3584e4;
+  --accent-hover: #4a92e8;
+  --danger: #ff7b72;
+  --font: "Cantarell", "Adwaita Sans", system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--text);
+  background: #0b1418;
+  -webkit-font-smoothing: antialiased;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+}
+input {
+  font: inherit;
+  color: inherit;
+}
+svg { display: block; flex-shrink: 0; }
+
+/* ==========================================================================
+   Mock GNOME Desktop & Top Bar
+   ========================================================================== */
+.desktop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 620px at 14% 4%, rgba(31, 111, 120, 0.55), transparent 62%),
+    radial-gradient(820px 560px at 84% 12%, rgba(74, 48, 110, 0.48), transparent 66%),
+    radial-gradient(1100px 720px at 52% 112%, rgba(18, 75, 86, 0.52), transparent 62%),
+    linear-gradient(158deg, #0a1519 0%, #0d1b21 42%, #090f14 100%);
+}
+
+.top-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 8px;
+  color: #e9e8e3;
+  font-size: 12.5px;
+  user-select: none;
+  background: rgba(9, 10, 12, 0.78);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+.tb-left, .tb-right {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+}
+.tb-right { justify-content: flex-end; gap: 4px; }
+.tb-center { font-weight: 600; letter-spacing: 0.01em; }
+.tb-pill {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.tb-pill:hover { background: rgba(255, 255, 255, 0.1); }
+.tb-indicator {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  border-radius: 7px;
+  transition: background 0.12s ease;
+}
+.tb-indicator:hover { background: rgba(255, 255, 255, 0.12); }
+.tb-indicator.is-active { background: rgba(255, 255, 255, 0.2); }
+.tb-tray {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px;
+  opacity: 0.85;
+}
+.tb-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.18);
+  margin: 0 2px;
+}
+
+/* ==========================================================================
+   Left Side Inspector (Prototype-only: explains Q1/Q2/Q3 & live state)
+   ========================================================================== */
+.inspector {
+  position: fixed;
+  top: 46px;
+  left: 18px;
+  bottom: 84px;
+  width: min(440px, calc(100vw - 590px));
+  min-width: 300px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(18, 20, 24, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px);
+  overflow-y: auto;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4);
+}
+@media (max-width: 960px) {
+  .inspector { display: none; }
+}
+.insp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #99c1f1;
+  background: rgba(53, 132, 228, 0.18);
+  border: 1px solid rgba(98, 160, 234, 0.3);
+}
+.insp-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #f2f1ee;
+}
+.insp-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #b6b4ae;
+}
+.insp-section {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.insp-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8e8c86;
+  margin-bottom: 6px;
+}
+.rule-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.rule-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.rule-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e9e8e4;
+}
+.rule-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: rgba(98, 160, 234, 0.18);
+  color: #99c1f1;
+}
+.rule-detail {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #a5a39d;
+}
+.event-log {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 145px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+.event-item {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border-left: 2px solid #62a0ea;
+  color: #dedcd7;
+  line-height: 1.4;
+}
+.event-item.is-sync { border-left-color: #57e389; }
+.event-item.is-warn { border-left-color: #f5c211; }
+.state-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: 12px;
+}
+.state-k { color: #8e8c86; font-weight: 600; }
+.state-v { color: #e9e8e4; word-break: break-word; }
+.copy-decision-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: #3584e4;
+  color: #fff;
+  transition: background 0.12s ease;
+}
+.copy-decision-btn:hover { background: #4a92e8; }
+.copy-decision-btn.is-copied { background: #2ec27e; }
+
+/* ==========================================================================
+   Variant C Popover Shell (Faithful to extension/stylesheet.css: 539x508px)
+   ========================================================================== */
+.popover-wrap {
+  position: fixed;
+  top: 40px;
+  right: 16px;
+  z-index: 80;
+  width: 539px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.985);
+  transform-origin: 86% 0;
+  transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.popover-wrap.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+.popover-arrow {
+  position: absolute;
+  top: -6px;
+  right: 92px;
+  width: 12px;
+  height: 12px;
+  background: var(--popover-bg);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  transform: rotate(45deg);
+  z-index: 1;
+}
+.todo-popover {
+  position: relative;
+  z-index: 2;
+  width: 539px;
+  max-height: 508px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--popover-bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+/* Header */
+.todo-header {
+  display: flex;
+  align-items: center;
+  padding: 11px 14px 8px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.todo-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #f2f1ee;
+  flex: 1;
+}
+.todo-total {
+  font-size: 15px;
+  font-weight: 500;
+  color: #8e8c86;
+}
+
+/* Overview Bar */
+.todo-overview {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid rgba(255, 255, 255, 0.045);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background-color: rgba(255, 255, 255, 0.025);
+  flex-shrink: 0;
+}
+.todo-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 12px 9px;
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+  text-align: left;
+  transition: background 0.12s ease;
+}
+.todo-stat:first-child { border-left: 0; }
+.todo-stat.clickable:hover { background-color: rgba(255, 255, 255, 0.055); }
+.todo-stat:disabled { cursor: default; }
+.todo-stat-num { font-size: 21px; font-weight: 700; line-height: 1.15; }
+.todo-stat-num-todo { color: var(--st-todo); }
+.todo-stat-num-in-progress { color: var(--st-doing); }
+.todo-stat-num-done { color: var(--st-done); }
+.todo-stat-num-zero { color: #6a6863; }
+.todo-stat-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #908e88;
+  letter-spacing: 0.02em;
+}
+
+/* Scroll Region */
+.todo-scroll {
+  max-height: 310px;
+  overflow-y: auto;
+  padding: 0 6px 4px;
+  flex: 1 1 auto;
+}
+.todo-scroll::-webkit-scrollbar { width: 6px; }
+.todo-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}
+
+/* Status Groups */
+.todo-group { padding-bottom: 3px; }
+.todo-group-header {
+  display: flex;
+  align-items: center;
+  padding: 11px 8px 4px;
+  gap: 7px;
+}
+.todo-group-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #8a8882;
+  letter-spacing: 0.03em;
+}
+.todo-group-line {
+  height: 1px;
+  flex: 1;
+  background-color: rgba(255, 255, 255, 0.06);
+}
+.todo-group-count {
+  font-size: 14px;
+  font-weight: 700;
+  color: #6f6d68;
+}
+
+/* Task Card Wrapper (Parent Row + Expandable Subtask Toggle List) */
+.todo-item-wrap {
+  margin: 2px 0;
+  border-radius: 8px;
+  transition: background 0.1s ease;
+}
+.todo-item-wrap.is-expanded {
+  background: rgba(255, 255, 255, 0.02);
+  padding-bottom: 4px;
+}
+
+.todo-card {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 8px;
+}
+.todo-card:hover { background-color: rgba(255, 255, 255, 0.045); }
+
+/* Toggle Chevron Button */
+.todo-toggle-btn {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 24px;
+  border-radius: 5px;
+  color: #8e8c86;
+  flex-shrink: 0;
+  transition: background 0.1s ease, color 0.1s ease, transform 0.14s ease;
+}
+.todo-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f2f1ee;
+}
+.todo-toggle-btn.is-empty {
+  color: rgba(142, 140, 134, 0.35);
+}
+.todo-card:hover .todo-toggle-btn.is-empty {
+  color: #8e8c86;
+}
+.todo-toggle-btn.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+.todo-toggle-btn svg {
+  transition: transform 0.14s ease;
+}
+.todo-toggle-btn.is-open svg {
+  transform: rotate(90deg);
+}
+
+/* Checkbox */
+.todo-checkbox {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: #9a9892;
+  flex-shrink: 0;
+}
+.todo-checkbox:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #f2f1ee;
+}
+.todo-checkbox-checked { color: var(--st-done); }
+.todo-checkbox-checked:hover {
+  background-color: rgba(87, 227, 137, 0.14);
+  color: #8ff0a4;
+}
+
+/* Body Button */
+.todo-card-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 6px;
+  text-align: left;
+}
+.todo-card-body:hover { background-color: rgba(255, 255, 255, 0.04); }
+
+.todo-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.todo-dot-todo { background-color: var(--st-todo); }
+.todo-dot-in-progress { background-color: var(--st-doing); }
+.todo-dot-done { background-color: var(--st-done); }
+
+.todo-priority-dot {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.todo-priority-low { background-color: var(--prio-low); }
+.todo-priority-medium { background-color: var(--prio-med); }
+.todo-priority-high { background-color: var(--prio-high); }
+
+.todo-card-title {
+  color: var(--text-card);
+  font-size: 17px;
+  line-height: 1.35;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.todo-card-done .todo-card-title { color: #8a8882; }
+.todo-card-done .todo-dot,
+.todo-card-done .todo-priority-dot { opacity: 0.55; }
+
+/* Subtask Progress Pill on Parent Row */
+.todo-subtask-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #a5a39d;
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.todo-subtask-badge:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f2f1ee;
+}
+.todo-subtask-badge.is-all-done {
+  color: #57e389;
+  background: rgba(87, 227, 137, 0.13);
+  border-color: rgba(87, 227, 137, 0.25);
+}
+
+/* Hover Actions */
+.todo-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  flex-shrink: 0;
+  transition: opacity 0.1s ease;
+}
+.todo-card:hover .todo-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+.todo-card-action {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: #9a9892;
+}
+.todo-card-action:hover {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: #f2f1ee;
+}
+.todo-card-action:disabled {
+  color: rgba(154, 152, 146, 0.3);
+  cursor: default;
+}
+.todo-card-action:disabled:hover { background: transparent; }
+.todo-card-delete:hover {
+  background-color: rgba(255, 123, 114, 0.16);
+  color: #ff7b72;
+}
+.todo-card-add-sub:hover {
+  background-color: rgba(98, 160, 234, 0.16);
+  color: #62a0ea;
+}
+
+/* ==========================================================================
+   Subtask Toggle List (Nested under TodoItem)
+   ========================================================================== */
+.todo-subtask-list {
+  margin: 2px 8px 4px 36px;
+  padding: 2px 0 2px 10px;
+  border-left: 2px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.todo-subtask-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 6px 3px 4px;
+  border-radius: 6px;
+  transition: background 0.1s ease;
+}
+.todo-subtask-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.todo-subtask-check {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 5px;
+  color: #8e8c86;
+  flex-shrink: 0;
+}
+.todo-subtask-check:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: #f2f1ee;
+}
+.todo-subtask-check.is-checked {
+  color: #57e389;
+}
+.todo-subtask-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.38;
+  color: #d8d6d0;
+  text-align: left;
+  padding: 1px 4px;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.todo-subtask-title:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #f2f1ee;
+}
+.todo-subtask-row.is-done .todo-subtask-title {
+  color: #7d7b75;
+  text-decoration: line-through;
+}
+.todo-subtask-edit-input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(98, 160, 234, 0.6);
+  background: #1c1c1f;
+  color: #f2f1ee;
+  font-size: 15px;
+  outline: none;
+}
+.todo-subtask-del {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 5px;
+  color: #8e8c86;
+  opacity: 0;
+  flex-shrink: 0;
+}
+.todo-subtask-row:hover .todo-subtask-del { opacity: 1; }
+.todo-subtask-del:hover {
+  background: rgba(255, 123, 114, 0.16);
+  color: #ff7b72;
+}
+
+/* Inline Add Subtask Row (Shown when Q3 = A or C) */
+.todo-subtask-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.todo-subtask-add-icon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #62a0ea;
+  flex-shrink: 0;
+}
+.todo-subtask-add-input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #f2f1ee;
+  font-size: 14.5px;
+  outline: none;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+.todo-subtask-add-input::placeholder { color: #777570; }
+.todo-subtask-add-input:focus {
+  background: #1c1c1f;
+  border-color: rgba(98, 160, 234, 0.55);
+}
+.todo-subtask-add-input.is-error {
+  border-color: rgba(255, 123, 114, 0.6);
+}
+.todo-subtask-empty-hint {
+  font-size: 13.5px;
+  color: #777570;
+  padding: 4px 6px;
+  font-style: italic;
+}
+
+/* ==========================================================================
+   Inline Edit Card (Mirrors extension/stylesheet.css + Q3=B/C subtask section)
+   ========================================================================== */
+.todo-edit-card {
+  margin: 4px 2px;
+  padding: 8px 10px 7px;
+  border-radius: 10px;
+  background-color: var(--surface-dark);
+  border: 1px solid rgba(98, 160, 234, 0.55);
+  box-shadow: 0 0 0 2px rgba(53, 132, 228, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.todo-edit-entry {
+  width: 100%;
+  padding: 4px 3px;
+  border: 0;
+  background: transparent;
+  color: #f2f1ee;
+  font-size: 17px;
+  outline: none;
+}
+.todo-priority-picker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.todo-priority-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #a5a39d;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.todo-priority-btn:hover { background-color: rgba(255, 255, 255, 0.09); color: #dedcd7; }
+.todo-priority-btn.active-low { background: rgba(142, 140, 134, 0.22); border-color: #8e8c86; color: #f2f1ee; }
+.todo-priority-btn.active-medium { background: rgba(255, 163, 72, 0.2); border-color: #ffa348; color: #ffc285; }
+.todo-priority-btn.active-high { background: rgba(255, 123, 114, 0.2); border-color: #ff7b72; color: #ffb4ae; }
+
+/* Subtasks section inside Inline Edit Card (Q3 = B or C) */
+.edit-subtasks-box {
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.edit-subtasks-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8e8c86;
+}
+.edit-subtask-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.edit-subtask-item span {
+  flex: 1;
+  font-size: 14px;
+  color: #dedcd7;
+}
+.edit-subtask-item.is-done span {
+  color: #7d7b75;
+  text-decoration: line-through;
+}
+.edit-subtask-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.edit-subtask-input {
+  flex: 1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #f2f1ee;
+  font-size: 14px;
+  outline: none;
+}
+.edit-subtask-input:focus { border-color: rgba(98, 160, 234, 0.55); }
+.edit-subtask-add-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #62a0ea;
+  background: rgba(98, 160, 234, 0.14);
+}
+.edit-subtask-add-btn:hover { background: rgba(98, 160, 234, 0.24); }
+
+.todo-edit-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.todo-edit-hint {
+  flex: 1;
+  font-size: 13.5px;
+  color: #777570;
+}
+.todo-edit-hint-error { color: #ff7b72; }
+
+/* Undo Bar */
+.todo-undo-bar {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-top: 1px solid var(--hairline);
+  background-color: rgba(98, 160, 234, 0.08);
+  gap: 8px;
+  flex-shrink: 0;
+}
+.todo-undo-text {
+  font-size: 15px;
+  color: #dedcd7;
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.todo-undo-btn {
+  padding: 2px 9px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #62a0ea;
+  background-color: rgba(98, 160, 234, 0.14);
+}
+.todo-undo-btn:hover { background-color: rgba(98, 160, 234, 0.24); color: #99c1f1; }
+
+/* Inline Composer */
+.todo-composer {
+  padding: 9px 12px;
+  border-top: 1px solid var(--hairline);
+  background-color: rgba(0, 0, 0, 0.14);
+  flex-shrink: 0;
+}
+.todo-composer-box {
+  background-color: var(--surface-dark);
+  border: 1px solid rgba(98, 160, 234, 0.55);
+  box-shadow: 0 0 0 2px rgba(53, 132, 228, 0.16);
+  border-radius: 10px;
+  padding: 7px 9px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.todo-composer-entry {
+  width: 100%;
+  padding: 4px 3px;
+  border: 0;
+  background: transparent;
+  color: #f2f1ee;
+  font-size: 17px;
+  outline: none;
+}
+.todo-composer-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.todo-composer-hint {
+  flex: 1;
+  font-size: 13.5px;
+  color: #777570;
+}
+.todo-btn-cancel {
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #a5a39d;
+}
+.todo-btn-cancel:hover { background: rgba(255, 255, 255, 0.07); color: #dedcd7; }
+.todo-btn-save {
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  background-color: var(--accent);
+  color: #ffffff;
+}
+.todo-btn-save:hover { background-color: var(--accent-hover); }
+
+/* Footer Dock */
+.todo-footer {
+  display: flex;
+  align-items: center;
+  padding: 7px 10px;
+  border-top: 1px solid var(--hairline);
+  background-color: rgba(0, 0, 0, 0.18);
+  gap: 8px;
+  flex-shrink: 0;
+}
+.todo-footer-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #62a0ea;
+  font-size: 16.5px;
+  font-weight: 600;
+  padding: 4px 7px;
+  border-radius: 6px;
+}
+.todo-footer-new:hover { background-color: rgba(98, 160, 234, 0.12); }
+.todo-footer-hints {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #777570;
+  font-size: 13.5px;
+}
+.todo-kbd {
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #cbc9c3;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Floating Bottom Control Bar (Prototype-only: NOT part of GNOME extension)
+   ========================================================================== */
+.proto-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(15, 17, 21, 0.94);
+  border: 1px solid rgba(98, 160, 234, 0.35);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(16px);
+}
+.proto-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+.proto-group:last-child { border-right: 0; padding-right: 0; }
+.proto-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #8e8c86;
+  margin-right: 3px;
+}
+.proto-seg {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
+}
+.proto-seg button {
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #a5a39d;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.proto-seg button:hover { color: #f2f1ee; background: rgba(255, 255, 255, 0.07); }
+.proto-seg button.is-active {
+  background: #3584e4;
+  color: #ffffff;
+}
+.proto-action {
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #dedcd7;
+  background: rgba(255, 255, 255, 0.08);
+}
+.proto-action:hover { background: rgba(255, 255, 255, 0.15); }
+.proto-action.is-highlight {
+  color: #f8e45c;
+  background: rgba(248, 228, 92, 0.12);
+}
+.proto-action.is-highlight:hover { background: rgba(248, 228, 92, 0.22); }
+</style>
+</head>
+<body>
+<div class="desktop" id="desktop"></div>
+
+<!-- Mock GNOME Shell Top Bar -->
+<header class="top-bar">
+  <div class="tb-left">
+    <button class="tb-pill" type="button">Activities</button>
+  </div>
+  <div class="tb-center">Fri 18 Dec 16:30</div>
+  <div class="tb-right">
+    <button class="tb-indicator is-active" id="indicatorBtn" type="button" title="Toggle To-Do Popover">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.5"></rect>
+        <path d="M5.2 8.2l2 2 3.8-4.2"></path>
+      </svg>
+    </button>
+    <div class="tb-sep"></div>
+    <div class="tb-tray">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 12.5a1.2 1.2 0 100 2.4 1.2 1.2 0 000-2.4zm-3.2-2.2a4.6 4.6 0 016.4 0l1.1-1.1a6.2 6.2 0 00-8.6 0l1.1 1.1zm-2.4-2.4a8 8 0 0111.2 0l1.1-1.1a9.6 9.6 0 00-13.4 0l1.1 1.1z"/></svg>
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M2 5.5h3l3.5-3v11L5 10.5H2v-5zm9.5 2.5a2.5 2.5 0 00-1.2-2.1v4.2A2.5 2.5 0 0011.5 8z"/></svg>
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zm0 2v4.8l3.2 1.8"/></svg>
+    </div>
+  </div>
+</header>
+
+<!-- Left Prototype Inspector -->
+<aside class="inspector" id="inspector">
+  <span class="insp-badge">Throwaway Prototype · Slice 004</span>
+  <h1 class="insp-title">Subtasks Toggle List (Variant C)</h1>
+  <p class="insp-desc">
+    ลองกดเล่นใน Popover ด้านขวา (ขนาดจริง <code>539×508px</code> อิงดีไซน์ปัจจุบัน) แล้วสลับตัวเลือก <b>Q1 / Q2 / Q3</b> ที่แถบด้านล่างเพื่อตัดสินใจก่อนปิด Spec
+  </p>
+
+  <div class="insp-section">
+    <div class="insp-section-title">Active Rules (Q1 · Q2 · Q3)</div>
+    <div id="activeRules"></div>
+  </div>
+
+  <div class="insp-section">
+    <div class="insp-section-title">Live State Snapshot</div>
+    <div class="state-grid" id="stateSnapshot"></div>
+  </div>
+
+  <div class="insp-section">
+    <div class="insp-section-title">Last Actions (Watch What Changed)</div>
+    <div class="event-log" id="eventLog"></div>
+  </div>
+
+  <button class="copy-decision-btn" id="copyDecisionBtn" type="button">
+    Copy Selected Options (Q1 / Q2 / Q3)
+  </button>
+</aside>
+
+<!-- Variant C Popover -->
+<div class="popover-wrap is-open" id="popoverWrap">
+  <div class="popover-arrow"></div>
+  <section class="todo-popover" id="todoPopover" aria-label="To-Do Popover">
+    <div class="todo-header">
+      <div class="todo-title">To-Do</div>
+      <div class="todo-total" id="totalLabel">0 tasks</div>
+    </div>
+
+    <div class="todo-overview" id="overviewBar"></div>
+    <div class="todo-scroll" id="scrollArea"></div>
+    <div class="todo-undo-bar" id="undoBar" hidden></div>
+    <div class="todo-composer" id="composerWrap" hidden></div>
+
+    <div class="todo-footer">
+      <button class="todo-footer-new" id="footerNewBtn" type="button">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+        <span>New</span>
+      </button>
+      <div class="todo-footer-hints">
+        <span class="todo-kbd">n</span><span>new</span>
+        <span>·</span>
+        <span class="todo-kbd">Ctrl+Z</span><span>undo</span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Floating Bottom Prototype Control Bar -->
+<nav class="proto-bar" id="protoBar" aria-label="Prototype Controls">
+  <div class="proto-group">
+    <span class="proto-label">Q1 Sync</span>
+    <div class="proto-seg" data-param="q1">
+      <button type="button" data-val="A">A: Independent</button>
+      <button type="button" data-val="B">B: Auto-Done</button>
+      <button type="button" data-val="C">C: Bi-dir</button>
+    </div>
+  </div>
+
+  <div class="proto-group">
+    <span class="proto-label">Q2 Toggle</span>
+    <div class="proto-seg" data-param="q2">
+      <button type="button" data-val="A">A: Multi</button>
+      <button type="button" data-val="B">B: Accordion</button>
+      <button type="button" data-val="C">C: Persisted</button>
+    </div>
+  </div>
+
+  <div class="proto-group">
+    <span class="proto-label">Q3 Create</span>
+    <div class="proto-seg" data-param="q3">
+      <button type="button" data-val="A">A: Inline</button>
+      <button type="button" data-val="B">B: Edit Form</button>
+      <button type="button" data-val="C">C: Both</button>
+    </div>
+  </div>
+
+  <div class="proto-group">
+    <button class="proto-action is-highlight" id="reopenBtn" type="button" title="Simulate closing and reopening the popover (tests Q2)">
+      Reopen Popover
+    </button>
+    <button class="proto-action" id="stressBtn" type="button" title="Load long titles & 12 subtasks to test wrapping and scroll">
+      Stress Test
+    </button>
+    <button class="proto-action" id="resetBtn" type="button">Reset</button>
+  </div>
+</nav>
+
+<script>
+(() => {
+  /* ========================================================================
+     1. Pure-ish Subtask & Store Helpers (Portable logic sketch)
+     ======================================================================== */
+  const STATUS_ORDER = ['todo', 'in_progress', 'done'];
+  const STATUS_LABELS = { todo: 'To Do', in_progress: 'In Progress', done: 'Done' };
+  const PRIORITIES = ['low', 'medium', 'high'];
+
+  const Q_META = {
+    q1: {
+      title: 'Q1: Parent ↔ Subtask Sync',
+      options: {
+        A: { name: 'Independent', desc: 'ติ๊ก Subtask ครบแค่แสดง 3/3 ไม่เปลี่ยน Status ของแม่; ติ๊กแม่ Done ไม่ยุ่งกับ Subtask' },
+        B: { name: 'Auto-Done', desc: 'ติ๊ก Subtask ครบ → แม่เป็น Done อัตโนมัติ; เอาติ๊ก Subtask ออกตอนแม่ Done → แม่กลับ In Progress' },
+        C: { name: 'Bi-directional', desc: 'เหมือน B + ถ้าติ๊กแม่ Done → Subtask ทุกอันถูกติ๊กเสร็จด้วย (และเอาแม่ลงจาก Done ไม่ล้าง Subtask ที่เสร็จแล้ว)' },
+      },
+    },
+    q2: {
+      title: 'Q2: Expand / Collapse',
+      options: {
+        A: { name: 'Multi (Ephemeral)', desc: 'กางได้หลายข้อพร้อมกัน แต่พับเก็บหมดทุกครั้งที่ปิดแล้วเปิด Popover ใหม่' },
+        B: { name: 'Accordion (Ephemeral)', desc: 'กางได้ทีละ 1 ข้อเท่านั้น (กางข้อใหม่ = พับข้อเก่า) และพับหมดเมื่อปิด Popover' },
+        C: { name: 'Persisted', desc: 'กางได้หลายข้อ และจำสถานะพับ/กางลง TodoStore ข้ามรอบเปิด-ปิด Popover' },
+      },
+    },
+    q3: {
+      title: 'Q3: Subtask Creation',
+      options: {
+        A: { name: 'Inline in Toggle List', desc: 'กดปุ่ม + (ตอน hover) หรือกาง toggle list แล้วพิมพ์ในช่อง "+ Add subtask..." ด้านล่างทันที' },
+        B: { name: 'Edit Form Only', desc: 'เพิ่ม/ลบ Subtask ในการ์ด Inline Edit ของ TodoItem เท่านั้น; toggle list ไว้ดูและติ๊กอย่างเดียว' },
+        C: { name: 'Both (Inline + Edit/Composer)', desc: 'รองรับทั้งพิมพ์ inline ใน toggle list และจัดการใน Inline Edit / New Composer' },
+      },
+    },
+  };
+
+  let nextId = 100;
+  const uid = (prefix) => `${prefix}-${++nextId}`;
+
+  function defaultItems() {
+    return [
+      {
+        id: 't1',
+        title: 'Finish Slice 004 Subtasks specification',
+        status: 'in_progress',
+        priority: 'high',
+        subtasks: [
+          { id: 's1', title: 'Draft user stories & acceptance scenarios', done: true },
+          { id: 's2', title: 'Test Q1/Q2/Q3 options in UI prototype', done: false },
+          { id: 's3', title: 'Finalize spec.md and run checklist', done: false },
+        ],
+      },
+      {
+        id: 't2',
+        title: 'Prepare Fedora 44 GNOME 50 devkit verification',
+        status: 'todo',
+        priority: 'medium',
+        subtasks: [
+          { id: 's4', title: 'Verify wrapping on long subtask lines', done: false },
+          { id: 's5', title: 'Check keyboard shortcuts do not clash with subtask input', done: false },
+        ],
+      },
+      {
+        id: 't3',
+        title: 'Buy coffee beans on the way home',
+        status: 'todo',
+        priority: 'low',
+        subtasks: [],
+      },
+      {
+        id: 't4',
+        title: 'Merge Slice 003 (Status & Move) PR #2',
+        status: 'done',
+        priority: 'medium',
+        subtasks: [
+          { id: 's6', title: 'Run make check (58/58 PASS)', done: true },
+          { id: 's7', title: 'Archive changelog & update PROGRESS.md', done: true },
+        ],
+      },
+    ];
+  }
+
+  function stressItems() {
+    const many = [];
+    for (let i = 1; i <= 12; i++) {
+      many.push({
+        id: uid('s'),
+        title: i === 2
+          ? 'This is a very long subtask title designed to verify soft-wrapping inside the 539px Variant C popover without clipping or hiding the delete button'
+          : `Subtask step #${i} — verify smooth scrolling and layout density`,
+        done: i <= 4,
+      });
+    }
+    return [
+      {
+        id: 'st1',
+        title: 'Stress test: TodoItem with 12 subtasks and a long wrapping title that spans multiple lines cleanly',
+        status: 'in_progress',
+        priority: 'high',
+        subtasks: many,
+      },
+      ...defaultItems().slice(1),
+    ];
+  }
+
+  /* ========================================================================
+     2. Prototype State
+     ======================================================================== */
+  const params = new URLSearchParams(location.search);
+  const validOpt = (k) => (['A', 'B', 'C'].includes(params.get(k)) ? params.get(k) : 'A');
+
+  const state = {
+    config: {
+      q1: validOpt('q1'),
+      q2: validOpt('q2'),
+      q3: validOpt('q3'),
+    },
+    popoverOpen: true,
+    items: defaultItems(),
+    expandedIds: new Set(['t1']), // live UI expanded set
+    persistedExpandedIds: new Set(['t1']), // simulated TodoStore persisted state (for Q2=C)
+    editingItemId: null,
+    editDraft: null, // { title, priority, subtasks: [...] }
+    editingSubtask: null, // { itemId, subtaskId }
+    composerOpen: false,
+    composerTitle: '',
+    composerSubtasks: [],
+    undoStack: [],
+    events: [],
+  };
+
+  function logEvent(msg, type = 'normal') {
+    state.events.unshift({ msg, type, ts: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) });
+    if (state.events.length > 12) state.events.pop();
+  }
+
+  function syncUrl() {
+    const u = new URL(location.href);
+    u.searchParams.set('q1', state.config.q1);
+    u.searchParams.set('q2', state.config.q2);
+    u.searchParams.set('q3', state.config.q3);
+    history.replaceState(null, '', u.toString());
+  }
+
+  function applyQ2Constraint(newExpandedId = null) {
+    if (state.config.q2 === 'B' && state.expandedIds.size > 1) {
+      const keep = newExpandedId || [...state.expandedIds][state.expandedIds.size - 1];
+      state.expandedIds = new Set(keep ? [keep] : []);
+    }
+    if (state.config.q2 === 'C') {
+      state.persistedExpandedIds = new Set(state.expandedIds);
+    }
+  }
+
+  function setConfig(key, val) {
+    state.config[key] = val;
+    if (key === 'q2') {
+      if (val === 'B' && state.expandedIds.size > 1) {
+        const last = [...state.expandedIds][state.expandedIds.size - 1];
+        state.expandedIds = new Set([last]);
+      }
+      if (val === 'C') {
+        state.persistedExpandedIds = new Set(state.expandedIds);
+      }
+    }
+    syncUrl();
+    logEvent(`Switched ${key.toUpperCase()} → ${val} (${Q_META[key].options[val].name})`, 'warn');
+    render();
+  }
+
+  /* ========================================================================
+     3. Actions (Implementing Q1, Q2, Q3 semantics)
+     ======================================================================== */
+  function togglePopover(force) {
+    const next = typeof force === 'boolean' ? force : !state.popoverOpen;
+    if (next === state.popoverOpen) return;
+    state.popoverOpen = next;
+    if (!next) {
+      state.editingItemId = null;
+      state.editingSubtask = null;
+      state.composerOpen = false;
+      state.undoStack = [];
+      if (state.config.q2 === 'A' || state.config.q2 === 'B') {
+        state.expandedIds.clear();
+        logEvent(`Popover closed → [Q2=${state.config.q2}] cleared expanded state (ephemeral)`);
+      } else {
+        state.persistedExpandedIds = new Set(state.expandedIds);
+        logEvent(`Popover closed → [Q2=C] persisted ${state.persistedExpandedIds.size} expanded item(s)`);
+      }
+    } else {
+      if (state.config.q2 === 'C') {
+        state.expandedIds = new Set(state.persistedExpandedIds);
+        logEvent(`Popover opened → [Q2=C] restored ${state.expandedIds.size} expanded item(s)`);
+      } else {
+        state.expandedIds.clear();
+        logEvent(`Popover opened → [Q2=${state.config.q2}] all items collapsed by default`);
+      }
+    }
+    render();
+  }
+
+  function toggleExpand(itemId, focusInlineAdd = false) {
+    const wasOpen = state.expandedIds.has(itemId);
+    if (wasOpen && !focusInlineAdd) {
+      state.expandedIds.delete(itemId);
+      logEvent(`Collapsed subtasks for "${findItem(itemId)?.title.slice(0, 28)}…"`);
+    } else {
+      if (state.config.q2 === 'B') {
+        const hadOthers = [...state.expandedIds].some((id) => id !== itemId);
+        state.expandedIds.clear();
+        state.expandedIds.add(itemId);
+        logEvent(
+          hadOthers
+            ? `[Q2=B Accordion] Expanded "${findItem(itemId)?.title.slice(0, 24)}…" and auto-collapsed previous`
+            : `Expanded "${findItem(itemId)?.title.slice(0, 28)}…"`,
+          hadOthers ? 'sync' : 'normal'
+        );
+      } else {
+        state.expandedIds.add(itemId);
+        logEvent(`Expanded "${findItem(itemId)?.title.slice(0, 28)}…"`);
+      }
+    }
+    applyQ2Constraint(itemId);
+    render();
+    if (focusInlineAdd) {
+      const inp = document.querySelector(`[data-inline-add="${itemId}"]`);
+      if (inp) inp.focus();
+    }
+  }
+
+  function findItem(id) {
+    return state.items.find((it) => it.id === id);
+  }
+
+  function toggleParentDone(itemId) {
+    const item = findItem(itemId);
+    if (!item) return;
+    const nextStatus = item.status === 'done' ? 'in_progress' : 'done';
+    item.status = nextStatus;
+
+    if (state.config.q1 === 'C' && nextStatus === 'done' && item.subtasks.length > 0) {
+      const unchecked = item.subtasks.filter((s) => !s.done).length;
+      item.subtasks.forEach((s) => { s.done = true; });
+      logEvent(
+        `[Q1=C Bi-dir] Parent → Done; auto-checked ${unchecked} remaining subtask(s)`,
+        'sync'
+      );
+    } else {
+      logEvent(`Parent "${item.title.slice(0, 24)}…" → ${STATUS_LABELS[nextStatus]} (Q1=${state.config.q1}: subtasks untouched)`);
+    }
+    render();
+  }
+
+  function stepStatus(itemId, dir) {
+    const item = findItem(itemId);
+    if (!item) return;
+    const idx = STATUS_ORDER.indexOf(item.status);
+    const nextIdx = dir === 'up' ? Math.max(0, idx - 1) : Math.min(2, idx + 1);
+    if (nextIdx === idx) return;
+    item.status = STATUS_ORDER[nextIdx];
+    if (state.config.q1 === 'C' && item.status === 'done' && item.subtasks.length > 0) {
+      item.subtasks.forEach((s) => { s.done = true; });
+      logEvent(`[Q1=C Bi-dir] Moved parent to Done → auto-checked all subtasks`, 'sync');
+    } else {
+      logEvent(`Moved "${item.title.slice(0, 24)}…" → ${STATUS_LABELS[item.status]}`);
+    }
+    render();
+  }
+
+  function toggleSubtaskDone(itemId, subtaskId) {
+    const item = findItem(itemId);
+    if (!item) return;
+    const sub = item.subtasks.find((s) => s.id === subtaskId);
+    if (!sub) return;
+    sub.done = !sub.done;
+
+    const doneCount = item.subtasks.filter((s) => s.done).length;
+    const total = item.subtasks.length;
+    const allDone = total > 0 && doneCount === total;
+
+    if (state.config.q1 === 'A') {
+      logEvent(`[Q1=A Independent] Subtask "${sub.title.slice(0, 22)}…" → ${sub.done ? 'done' : 'undone'} (${doneCount}/${total}); parent stays ${STATUS_LABELS[item.status]}`);
+    } else {
+      // Q1 = B or C
+      if (allDone && item.status !== 'done') {
+        item.status = 'done';
+        logEvent(`[Q1=${state.config.q1}] All subtasks done (${doneCount}/${total}) → Parent auto-moved to Done!`, 'sync');
+      } else if (!sub.done && item.status === 'done') {
+        item.status = 'in_progress';
+        logEvent(`[Q1=${state.config.q1}] Unchecked subtask on Done parent → Parent moved back to In Progress!`, 'sync');
+      } else {
+        logEvent(`Subtask "${sub.title.slice(0, 22)}…" → ${sub.done ? 'done' : 'undone'} (${doneCount}/${total})`);
+      }
+    }
+    render();
+  }
+
+  function addSubtaskInline(itemId, rawTitle) {
+    const title = rawTitle.trim();
+    if (!title) return false;
+    const item = findItem(itemId);
+    if (!item) return false;
+    item.subtasks.push({ id: uid('s'), title, done: false });
+    if ((state.config.q1 === 'B' || state.config.q1 === 'C') && item.status === 'done') {
+      item.status = 'in_progress';
+      logEvent(`[Q1=${state.config.q1}] Added incomplete subtask to Done parent → Parent moved to In Progress`, 'sync');
+    } else {
+      logEvent(`Added subtask "${title.slice(0, 26)}" to "${item.title.slice(0, 20)}…"`);
+    }
+    state.expandedIds.add(itemId);
+    applyQ2Constraint(itemId);
+    render();
+    const inp = document.querySelector(`[data-inline-add="${itemId}"]`);
+    if (inp) inp.focus();
+    return true;
+  }
+
+  function deleteSubtask(itemId, subtaskId) {
+    const item = findItem(itemId);
+    if (!item) return;
+    const sub = item.subtasks.find((s) => s.id === subtaskId);
+    item.subtasks = item.subtasks.filter((s) => s.id !== subtaskId);
+    logEvent(`Deleted subtask "${sub?.title.slice(0, 24)}…" (immediate, no UndoStack)`);
+    if (item.subtasks.length === 0 && state.config.q3 === 'B') {
+      state.expandedIds.delete(itemId);
+    }
+    render();
+  }
+
+  function saveSubtaskEdit(itemId, subtaskId, rawTitle) {
+    const title = rawTitle.trim();
+    const item = findItem(itemId);
+    const sub = item?.subtasks.find((s) => s.id === subtaskId);
+    state.editingSubtask = null;
+    if (sub && title && title !== sub.title) {
+      sub.title = title;
+      logEvent(`Renamed subtask → "${title.slice(0, 28)}"`);
+    }
+    render();
+  }
+
+  function deleteItem(itemId) {
+    const idx = state.items.findIndex((it) => it.id === itemId);
+    if (idx === -1) return;
+    const [removed] = state.items.splice(idx, 1);
+    state.undoStack.push({ item: structuredClone(removed), index: idx });
+    state.expandedIds.delete(itemId);
+    logEvent(`Deleted "${removed.title.slice(0, 24)}…" (with ${removed.subtasks.length} subtask(s)) → Undo available`);
+    render();
+  }
+
+  function undoDelete() {
+    if (state.undoStack.length === 0) return;
+    const { item, index } = state.undoStack.pop();
+    state.items.splice(Math.min(index, state.items.length), 0, item);
+    logEvent(`Undo restored "${item.title.slice(0, 24)}…" with ${item.subtasks.length} subtask(s)`, 'sync');
+    render();
+  }
+
+  function startEditItem(itemId) {
+    const item = findItem(itemId);
+    if (!item) return;
+    state.composerOpen = false;
+    state.editingSubtask = null;
+    state.editingItemId = itemId;
+    state.editDraft = {
+      title: item.title,
+      priority: item.priority,
+      subtasks: structuredClone(item.subtasks),
+      newSub: '',
+      error: '',
+    };
+    render();
+    const inp = document.getElementById('editTitleInput');
+    if (inp) { inp.focus(); inp.select(); }
+  }
+
+  function commitEditItem() {
+    const item = findItem(state.editingItemId);
+    if (!item || !state.editDraft) return;
+    const title = state.editDraft.title.trim();
+    if (!title) {
+      state.editDraft.error = 'Title cannot be empty';
+      render();
+      return;
+    }
+    item.title = title;
+    item.priority = state.editDraft.priority;
+    if (state.config.q3 === 'B' || state.config.q3 === 'C') {
+      item.subtasks = state.editDraft.subtasks;
+    }
+    state.editingItemId = null;
+    state.editDraft = null;
+    logEvent(`Saved edits to "${item.title.slice(0, 26)}…"`);
+    render();
+  }
+
+  function openComposer() {
+    state.editingItemId = null;
+    state.editingSubtask = null;
+    state.composerOpen = true;
+    state.composerTitle = '';
+    state.composerSubtasks = [];
+    render();
+    const inp = document.getElementById('composerTitleInput');
+    if (inp) inp.focus();
+  }
+
+  function commitComposer() {
+    const title = state.composerTitle.trim();
+    if (!title) return;
+    const newItem = {
+      id: uid('t'),
+      title,
+      status: 'todo',
+      priority: 'medium',
+      subtasks: state.config.q3 === 'C'
+        ? state.composerSubtasks.map((t) => ({ id: uid('s'), title: t, done: false }))
+        : [],
+    };
+    state.items.unshift(newItem);
+    state.composerOpen = false;
+    if (newItem.subtasks.length > 0) {
+      state.expandedIds.add(newItem.id);
+      applyQ2Constraint(newItem.id);
+    }
+    logEvent(`Created "${title.slice(0, 24)}…" with ${newItem.subtasks.length} subtask(s)`);
+    render();
+  }
+
+  /* ========================================================================
+     4. Rendering
+     ======================================================================== */
+  const ICONS = {
+    chevron: `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`,
+    checkOff: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.5"/></svg>`,
+    checkOn: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.5"/><path d="M5.2 8.2l2 2 3.6-4"/></svg>`,
+    plus: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>`,
+    up: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>`,
+    down: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>`,
+    trash: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>`,
+    x: `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>`,
+  };
+
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  function render() {
+    // Popover visibility
+    document.getElementById('popoverWrap').classList.toggle('is-open', state.popoverOpen);
+    document.getElementById('indicatorBtn').classList.toggle('is-active', state.popoverOpen);
+
+    // Total & Overview Bar
+    const counts = { todo: 0, in_progress: 0, done: 0 };
+    state.items.forEach((it) => counts[it.status]++);
+    const total = state.items.length;
+    document.getElementById('totalLabel').textContent = `${total} ${total === 1 ? 'task' : 'tasks'}`;
+
+    const overviewEl = document.getElementById('overviewBar');
+    overviewEl.innerHTML = STATUS_ORDER.map((st) => {
+      const slug = st.replace('_', '-');
+      const c = counts[st];
+      const numCls = c === 0 ? 'todo-stat-num todo-stat-num-zero' : `todo-stat-num todo-stat-num-${slug}`;
+      return `<button type="button" class="todo-stat ${c > 0 ? 'clickable' : ''}" data-jump="${st}" ${c === 0 ? 'disabled' : ''}>
+        <span class="${numCls}">${c}</span>
+        <span class="todo-stat-label">${STATUS_LABELS[st].toUpperCase()}</span>
+      </button>`;
+    }).join('');
+
+    // Groups & Cards
+    const scrollEl = document.getElementById('scrollArea');
+    const prevScroll = scrollEl.scrollTop;
+    let html = '';
+    for (const st of STATUS_ORDER) {
+      const groupItems = state.items.filter((it) => it.status === st);
+      if (groupItems.length === 0) continue;
+      const slug = st.replace('_', '-');
+      html += `<div class="todo-group" id="group-${st}">
+        <div class="todo-group-header">
+          <span class="todo-group-title">${STATUS_LABELS[st].toUpperCase()}</span>
+          <span class="todo-group-line"></span>
+          <span class="todo-group-count">${groupItems.length}</span>
+        </div>`;
+      for (const item of groupItems) {
+        if (item.id === state.editingItemId) {
+          html += renderEditCard(item);
+        } else {
+          html += renderItemCard(item, slug);
+        }
+      }
+      html += `</div>`;
+    }
+    scrollEl.innerHTML = html || `<div style="padding:36px;text-align:center;color:#8e8c86;">No tasks yet. Press <b>New</b> to add one.</div>`;
+    scrollEl.scrollTop = prevScroll;
+
+    // Undo Bar
+    const undoEl = document.getElementById('undoBar');
+    if (state.undoStack.length > 0) {
+      const top = state.undoStack[state.undoStack.length - 1];
+      undoEl.hidden = false;
+      undoEl.innerHTML = `
+        <span class="todo-undo-text">Deleted “${esc(top.item.title)}”</span>
+        <button type="button" class="todo-undo-btn" id="undoBtn">Undo</button>
+      `;
+    } else {
+      undoEl.hidden = true;
+      undoEl.innerHTML = '';
+    }
+
+    // Composer
+    const compEl = document.getElementById('composerWrap');
+    if (state.composerOpen) {
+      compEl.hidden = false;
+      const subSection = state.config.q3 === 'C' ? `
+        <div class="edit-subtasks-box">
+          <div class="edit-subtasks-label">Initial Subtasks (Q3=C)</div>
+          ${state.composerSubtasks.map((t, i) => `
+            <div class="edit-subtask-item">
+              <span>${esc(t)}</span>
+              <button type="button" class="todo-card-action todo-card-delete" data-comp-del-sub="${i}">${ICONS.x}</button>
+            </div>
+          `).join('')}
+          <div class="edit-subtask-add">
+            <input class="edit-subtask-input" id="compSubInput" placeholder="+ Add subtask (Enter)..." />
+            <button type="button" class="edit-subtask-add-btn" id="compSubAddBtn">Add</button>
+          </div>
+        </div>` : '';
+      compEl.innerHTML = `
+        <div class="todo-composer-box">
+          <input class="todo-composer-entry" id="composerTitleInput" value="${esc(state.composerTitle)}" placeholder="What needs to be done?" />
+          ${subSection}
+          <div class="todo-composer-footer">
+            <span class="todo-composer-hint">Enter to save · Esc to cancel</span>
+            <button type="button" class="todo-btn-cancel" id="compCancelBtn">Cancel</button>
+            <button type="button" class="todo-btn-save" id="compSaveBtn">Save</button>
+          </div>
+        </div>`;
+    } else {
+      compEl.hidden = true;
+      compEl.innerHTML = '';
+    }
+
+    // Floating bar active buttons
+    document.querySelectorAll('.proto-seg').forEach((seg) => {
+      const p = seg.dataset.param;
+      seg.querySelectorAll('button').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.val === state.config[p]);
+      });
+    });
+
+    // Inspector
+    renderInspector();
+    bindDynamicEvents();
+  }
+
+  function renderItemCard(item, slug) {
+    const isDone = item.status === 'done';
+    const isExpanded = state.expandedIds.has(item.id);
+    const subCount = item.subtasks.length;
+    const subDone = item.subtasks.filter((s) => s.done).length;
+    const allSubDone = subCount > 0 && subDone === subCount;
+    const allowInline = state.config.q3 === 'A' || state.config.q3 === 'C';
+
+    // Chevron visibility:
+    // If item has subtasks, always show chevron.
+    // If 0 subtasks: in Q3=A/C show subtle chevron (expands to inline add); in Q3=B hide chevron (nothing to expand).
+    const chevronCls = subCount === 0
+      ? (allowInline ? 'todo-toggle-btn is-empty' : 'todo-toggle-btn is-hidden')
+      : `todo-toggle-btn ${isExpanded ? 'is-open' : ''}`;
+
+    const badgeHtml = subCount > 0
+      ? `<button type="button" class="todo-subtask-badge ${allSubDone ? 'is-all-done' : ''}" data-toggle="${item.id}" title="Toggle subtasks (${subDone}/${subCount} done)">${subDone}/${subCount}</button>`
+      : '';
+
+    const addSubActionHtml = allowInline
+      ? `<button type="button" class="todo-card-action todo-card-add-sub" data-quick-add-sub="${item.id}" title="Add subtask">${ICONS.plus}</button>`
+      : '';
+
+    let subListHtml = '';
+    if (isExpanded) {
+      const rows = item.subtasks.map((sub) => {
+        const isEditingThis = state.editingSubtask && state.editingSubtask.itemId === item.id && state.editingSubtask.subtaskId === sub.id;
+        return `<div class="todo-subtask-row ${sub.done ? 'is-done' : ''}">
+          <button type="button" class="todo-subtask-check ${sub.done ? 'is-checked' : ''}" data-sub-check="${item.id}:${sub.id}" title="Toggle subtask">
+            ${sub.done ? ICONS.checkOn : ICONS.checkOff}
+          </button>
+          ${isEditingThis
+            ? `<input class="todo-subtask-edit-input" data-sub-edit-input="${item.id}:${sub.id}" value="${esc(sub.title)}" />`
+            : `<button type="button" class="todo-subtask-title" data-sub-edit="${item.id}:${sub.id}" title="Click to edit subtask">${esc(sub.title)}</button>`
+          }
+          ${state.config.q3 !== 'B'
+            ? `<button type="button" class="todo-subtask-del" data-sub-del="${item.id}:${sub.id}" title="Delete subtask">${ICONS.x}</button>`
+            : ''
+          }
+        </div>`;
+      }).join('');
+
+      const inlineAddHtml = allowInline
+        ? `<div class="todo-subtask-add-row">
+            <span class="todo-subtask-add-icon">${ICONS.plus}</span>
+            <input class="todo-subtask-add-input" data-inline-add="${item.id}" placeholder="Add subtask... (Enter)" />
+          </div>`
+        : (subCount === 0 ? `<div class="todo-subtask-empty-hint">Click task to add subtasks in Edit form (Q3=B)</div>` : '');
+
+      subListHtml = `<div class="todo-subtask-list">${rows}${inlineAddHtml}</div>`;
+    }
+
+    return `<div class="todo-item-wrap ${isExpanded ? 'is-expanded' : ''}">
+      <div class="todo-card ${isDone ? 'todo-card-done' : ''}">
+        <button type="button" class="${chevronCls} ${isExpanded ? 'is-open' : ''}" data-toggle="${item.id}" title="${isExpanded ? 'Collapse subtasks' : 'Expand subtasks'}">
+          ${ICONS.chevron}
+        </button>
+        <button type="button" class="todo-checkbox ${isDone ? 'todo-checkbox-checked' : ''}" data-check="${item.id}" title="${isDone ? 'Mark as In Progress' : 'Mark as Done'}">
+          ${isDone ? ICONS.checkOn : ICONS.checkOff}
+        </button>
+        <button type="button" class="todo-card-body" data-edit="${item.id}" title="Click to edit task">
+          <span class="todo-dot todo-dot-${slug}"></span>
+          <span class="todo-priority-dot todo-priority-${item.priority}" title="Priority: ${item.priority}"></span>
+          <span class="todo-card-title">${esc(item.title)}</span>
+        </button>
+        ${badgeHtml}
+        <div class="todo-card-actions">
+          ${addSubActionHtml}
+          <button type="button" class="todo-card-action" data-step-up="${item.id}" ${item.status === 'todo' ? 'disabled' : ''} title="Move status up">${ICONS.up}</button>
+          <button type="button" class="todo-card-action" data-step-down="${item.id}" ${item.status === 'done' ? 'disabled' : ''} title="Move status down">${ICONS.down}</button>
+          <button type="button" class="todo-card-action todo-card-delete" data-delete="${item.id}" title="Delete task">${ICONS.trash}</button>
+        </div>
+      </div>
+      ${subListHtml}
+    </div>`;
+  }
+
+  function renderEditCard(item) {
+    const d = state.editDraft;
+    const showSubEditor = state.config.q3 === 'B' || state.config.q3 === 'C';
+    const subEditorHtml = showSubEditor ? `
+      <div class="edit-subtasks-box">
+        <div class="edit-subtasks-label">Subtasks (${d.subtasks.length}) — Q3=${state.config.q3}</div>
+        ${d.subtasks.map((s, idx) => `
+          <div class="edit-subtask-item ${s.done ? 'is-done' : ''}">
+            <button type="button" class="todo-subtask-check ${s.done ? 'is-checked' : ''}" data-draft-sub-toggle="${idx}">
+              ${s.done ? ICONS.checkOn : ICONS.checkOff}
+            </button>
+            <span>${esc(s.title)}</span>
+            <button type="button" class="todo-card-action todo-card-delete" data-draft-sub-del="${idx}">${ICONS.x}</button>
+          </div>
+        `).join('')}
+        <div class="edit-subtask-add">
+          <input class="edit-subtask-input" id="draftSubInput" value="${esc(d.newSub)}" placeholder="+ Add subtask..." />
+          <button type="button" class="edit-subtask-add-btn" id="draftSubAddBtn">Add</button>
+        </div>
+      </div>` : '';
+
+    return `<div class="todo-edit-card">
+      <input class="todo-edit-entry" id="editTitleInput" value="${esc(d.title)}" />
+      <div class="todo-priority-picker">
+        ${PRIORITIES.map((p) => `
+          <button type="button" class="todo-priority-btn ${d.priority === p ? `active-${p}` : ''}" data-draft-prio="${p}">
+            ${p[0].toUpperCase() + p.slice(1)}
+          </button>
+        `).join('')}
+      </div>
+      ${subEditorHtml}
+      <div class="todo-edit-footer">
+        <span class="todo-edit-hint ${d.error ? 'todo-edit-hint-error' : ''}">${d.error || 'Enter to save · Esc to cancel'}</span>
+        <button type="button" class="todo-btn-cancel" id="editCancelBtn">Cancel</button>
+        <button type="button" class="todo-btn-save" id="editSaveBtn">Save</button>
+      </div>
+    </div>`;
+  }
+
+  function renderInspector() {
+    const rulesEl = document.getElementById('activeRules');
+    rulesEl.innerHTML = ['q1', 'q2', 'q3'].map((k) => {
+      const opt = state.config[k];
+      const info = Q_META[k].options[opt];
+      return `<div class="rule-row">
+        <div class="rule-head">
+          <span>${Q_META[k].title}</span>
+          <span class="rule-tag">${opt}: ${info.name}</span>
+        </div>
+        <div class="rule-detail">${info.desc}</div>
+      </div>`;
+    }).join('');
+
+    const totalSubs = state.items.reduce((a, it) => a + it.subtasks.length, 0);
+    const doneSubs = state.items.reduce((a, it) => a + it.subtasks.filter((s) => s.done).length, 0);
+    const expList = [...state.expandedIds].map((id) => findItem(id)?.id || id).join(', ') || 'none';
+    document.getElementById('stateSnapshot').innerHTML = `
+      <span class="state-k">Popover</span><span class="state-v">${state.popoverOpen ? 'Open' : 'Closed'}</span>
+      <span class="state-k">Expanded IDs</span><span class="state-v">${esc(expList)} (${state.config.q2 === 'C' ? 'persisted' : 'ephemeral'})</span>
+      <span class="state-k">Subtasks</span><span class="state-v">${doneSubs} / ${totalSubs} completed</span>
+      <span class="state-k">UndoStack</span><span class="state-v">${state.undoStack.length} snapshot(s)</span>
+    `;
+
+    const logEl = document.getElementById('eventLog');
+    logEl.innerHTML = state.events.length
+      ? state.events.map((e) => `<div class="event-item ${e.type === 'sync' ? 'is-sync' : e.type === 'warn' ? 'is-warn' : ''}"><b>${e.ts}</b> · ${esc(e.msg)}</div>`).join('')
+      : `<div class="event-item">Ready — click checkboxes, chevrons, or switch Q1/Q2/Q3 below.</div>`;
+  }
+
+  /* ========================================================================
+     5. Event Binding
+     ======================================================================== */
+  function bindDynamicEvents() {
+    document.querySelectorAll('[data-jump]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = document.getElementById(`group-${btn.dataset.jump}`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+    });
+
+    document.querySelectorAll('[data-toggle]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); toggleExpand(btn.dataset.toggle); };
+    });
+
+    document.querySelectorAll('[data-quick-add-sub]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); toggleExpand(btn.dataset.quickAddSub, true); };
+    });
+
+    document.querySelectorAll('[data-check]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); toggleParentDone(btn.dataset.check); };
+    });
+
+    document.querySelectorAll('[data-edit]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); startEditItem(btn.dataset.edit); };
+    });
+
+    document.querySelectorAll('[data-step-up]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); stepStatus(btn.dataset.stepUp, 'up'); };
+    });
+    document.querySelectorAll('[data-step-down]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); stepStatus(btn.dataset.stepDown, 'down'); };
+    });
+    document.querySelectorAll('[data-delete]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); deleteItem(btn.dataset.delete); };
+    });
+
+    document.querySelectorAll('[data-sub-check]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const [itemId, subId] = btn.dataset.subCheck.split(':');
+        toggleSubtaskDone(itemId, subId);
+      };
+    });
+
+    document.querySelectorAll('[data-sub-del]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const [itemId, subId] = btn.dataset.subDel.split(':');
+        deleteSubtask(itemId, subId);
+      };
+    });
+
+    document.querySelectorAll('[data-sub-edit]').forEach((btn) => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const [itemId, subId] = btn.dataset.subEdit.split(':');
+        state.editingSubtask = { itemId, subtaskId: subId };
+        render();
+        const inp = document.querySelector(`[data-sub-edit-input="${itemId}:${subId}"]`);
+        if (inp) { inp.focus(); inp.select(); }
+      };
+    });
+
+    document.querySelectorAll('[data-sub-edit-input]').forEach((inp) => {
+      const [itemId, subId] = inp.dataset.subEditInput.split(':');
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveSubtaskEdit(itemId, subId, inp.value); }
+        if (e.key === 'Escape') { e.preventDefault(); state.editingSubtask = null; render(); }
+      };
+      inp.onblur = () => saveSubtaskEdit(itemId, subId, inp.value);
+    });
+
+    document.querySelectorAll('[data-inline-add]').forEach((inp) => {
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const ok = addSubtaskInline(inp.dataset.inlineAdd, inp.value);
+          if (!ok) {
+            inp.classList.add('is-error');
+            setTimeout(() => inp.classList.remove('is-error'), 400);
+          }
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          inp.value = '';
+          inp.blur();
+        }
+      };
+    });
+
+    // Inline Edit Card bindings
+    const editTitle = document.getElementById('editTitleInput');
+    if (editTitle) {
+      editTitle.oninput = () => { state.editDraft.title = editTitle.value; state.editDraft.error = ''; };
+      editTitle.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitEditItem(); }
+        if (e.key === 'Escape') { e.preventDefault(); state.editingItemId = null; state.editDraft = null; render(); }
+      };
+    }
+    document.querySelectorAll('[data-draft-prio]').forEach((btn) => {
+      btn.onclick = () => { state.editDraft.priority = btn.dataset.draftPrio; render(); };
+    });
+    document.querySelectorAll('[data-draft-sub-toggle]').forEach((btn) => {
+      btn.onclick = () => {
+        const s = state.editDraft.subtasks[Number(btn.dataset.draftSubToggle)];
+        if (s) s.done = !s.done;
+        render();
+      };
+    });
+    document.querySelectorAll('[data-draft-sub-del]').forEach((btn) => {
+      btn.onclick = () => {
+        state.editDraft.subtasks.splice(Number(btn.dataset.draftSubDel), 1);
+        render();
+      };
+    });
+    const draftSubInput = document.getElementById('draftSubInput');
+    const addDraftSub = () => {
+      if (!draftSubInput) return;
+      const val = draftSubInput.value.trim();
+      if (!val) return;
+      state.editDraft.subtasks.push({ id: uid('s'), title: val, done: false });
+      state.editDraft.newSub = '';
+      render();
+      document.getElementById('draftSubInput')?.focus();
+    };
+    if (draftSubInput) {
+      draftSubInput.oninput = () => { state.editDraft.newSub = draftSubInput.value; };
+      draftSubInput.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addDraftSub(); }
+        if (e.key === 'Escape') { e.preventDefault(); state.editingItemId = null; state.editDraft = null; render(); }
+      };
+    }
+    const draftSubAddBtn = document.getElementById('draftSubAddBtn');
+    if (draftSubAddBtn) draftSubAddBtn.onclick = addDraftSub;
+    const editSaveBtn = document.getElementById('editSaveBtn');
+    if (editSaveBtn) editSaveBtn.onclick = commitEditItem;
+    const editCancelBtn = document.getElementById('editCancelBtn');
+    if (editCancelBtn) editCancelBtn.onclick = () => { state.editingItemId = null; state.editDraft = null; render(); };
+
+    // Undo button
+    const undoBtn = document.getElementById('undoBtn');
+    if (undoBtn) undoBtn.onclick = undoDelete;
+
+    // Composer bindings
+    const compTitle = document.getElementById('composerTitleInput');
+    if (compTitle) {
+      compTitle.oninput = () => { state.composerTitle = compTitle.value; };
+      compTitle.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commitComposer(); }
+        if (e.key === 'Escape') { e.preventDefault(); state.composerOpen = false; render(); }
+      };
+    }
+    const compSubInput = document.getElementById('compSubInput');
+    const addCompSub = () => {
+      if (!compSubInput) return;
+      const v = compSubInput.value.trim();
+      if (!v) return;
+      state.composerSubtasks.push(v);
+      render();
+      document.getElementById('compSubInput')?.focus();
+    };
+    if (compSubInput) {
+      compSubInput.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); addCompSub(); }
+        if (e.key === 'Escape') { e.preventDefault(); state.composerOpen = false; render(); }
+      };
+    }
+    const compSubAddBtn = document.getElementById('compSubAddBtn');
+    if (compSubAddBtn) compSubAddBtn.onclick = addCompSub;
+    document.querySelectorAll('[data-comp-del-sub]').forEach((btn) => {
+      btn.onclick = () => { state.composerSubtasks.splice(Number(btn.dataset.compDelSub), 1); render(); };
+    });
+    const compSaveBtn = document.getElementById('compSaveBtn');
+    if (compSaveBtn) compSaveBtn.onclick = commitComposer;
+    const compCancelBtn = document.getElementById('compCancelBtn');
+    if (compCancelBtn) compCancelBtn.onclick = () => { state.composerOpen = false; render(); };
+  }
+
+  // Static listeners
+  document.getElementById('indicatorBtn').onclick = () => togglePopover();
+  document.getElementById('footerNewBtn').onclick = openComposer;
+
+  document.getElementById('desktop').onclick = () => {
+    if (state.popoverOpen) togglePopover(false);
+  };
+
+  document.querySelectorAll('.proto-seg').forEach((seg) => {
+    const param = seg.dataset.param;
+    seg.querySelectorAll('button').forEach((btn) => {
+      btn.onclick = () => setConfig(param, btn.dataset.val);
+    });
+  });
+
+  document.getElementById('reopenBtn').onclick = () => {
+    togglePopover(false);
+    setTimeout(() => togglePopover(true), 240);
+  };
+
+  document.getElementById('stressBtn').onclick = () => {
+    state.items = stressItems();
+    state.expandedIds = new Set(['st1']);
+    state.persistedExpandedIds = new Set(['st1']);
+    state.editingItemId = null;
+    state.composerOpen = false;
+    state.popoverOpen = true;
+    logEvent('Loaded Stress Test preset (12 subtasks + long wrapping titles)', 'warn');
+    render();
+  };
+
+  document.getElementById('resetBtn').onclick = () => {
+    state.items = defaultItems();
+    state.expandedIds = new Set(['t1']);
+    state.persistedExpandedIds = new Set(['t1']);
+    state.editingItemId = null;
+    state.editingSubtask = null;
+    state.composerOpen = false;
+    state.undoStack = [];
+    state.popoverOpen = true;
+    logEvent('Reset demo data');
+    render();
+  };
+
+  document.getElementById('copyDecisionBtn').onclick = async () => {
+    const { q1, q2, q3 } = state.config;
+    const text = `Slice 004 Subtasks Decision:\n- Q1 (Parent <-> Subtask Sync): Option ${q1} (${Q_META.q1.options[q1].name})\n- Q2 (Toggle Expand/Collapse): Option ${q2} (${Q_META.q2.options[q2].name})\n- Q3 (Subtask Creation Entry): Option ${q3} (${Q_META.q3.options[q3].name})`;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      prompt('Copy your decision:', text);
+    }
+    const btn = document.getElementById('copyDecisionBtn');
+    btn.classList.add('is-copied');
+    btn.textContent = 'Copied! Paste into chat to update spec.md';
+    setTimeout(() => {
+      btn.classList.remove('is-copied');
+      btn.textContent = 'Copy Selected Options (Q1 / Q2 / Q3)';
+    }, 2000);
+  };
+
+  // Global keyboard shortcuts (mirroring extension: n, Ctrl+Z, Escape)
+  window.addEventListener('keydown', (e) => {
+    const tag = document.activeElement?.tagName;
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+    if (typing) return;
+
+    if (e.key === 'n' || e.key === 'N') {
+      if (state.popoverOpen && !state.composerOpen) {
+        e.preventDefault();
+        openComposer();
+      }
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if (state.popoverOpen && state.undoStack.length > 0) {
+        e.preventDefault();
+        undoDelete();
+      }
+    } else if (e.key === 'Escape') {
+      if (state.popoverOpen) togglePopover(false);
+    }
+  });
+
+  // Expose for quick debugging
+  window.__slice004Prototype = state;
+
+  syncUrl();
+  render();
+})();
+</script>
+</body>
+</html>

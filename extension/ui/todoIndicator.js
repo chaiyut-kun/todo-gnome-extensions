@@ -22,10 +22,20 @@ import {
     stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
+    addSubtask,
+    toggleSubtaskDone,
+    updateSubtask,
+    deleteSubtask,
+    toggleTodoExpanded,
 } from '../core/todoModel.js';
 import { UndoStack } from '../core/undoStack.js';
 import { saveStoreAtomic } from '../core/storage.js';
 import { DragController } from './dragController.js';
+import {
+    buildSubtaskToggleButton,
+    buildSubtaskSection,
+    buildDraftSubtaskEditor,
+} from './subtaskSection.js';
 
 const COMPOSER_DEFAULT_HINT = 'Enter to save · Esc to cancel';
 const LINE_SPACING_PX = 4;
@@ -67,6 +77,13 @@ export class TodoIndicator extends PanelMenu.Button {
             entry: null,
             card: null,
             hint: null,
+            draftEditor: null,
+        };
+        this._subtaskUi = {
+            addingForTodoId: null,
+            editingTodoId: null,
+            editingSubtaskId: null,
+            focusAddTodoId: null,
         };
         this._buildMenuLayout();
         this._drag = new DragController({
@@ -270,6 +287,14 @@ export class TodoIndicator extends PanelMenu.Button {
         this._enableEntryWrap(this._entry, () => this._submitComposer());
         this._composerBox.add_child(this._entry);
 
+        this._composerDraftEditor = buildDraftSubtaskEditor({
+            initialDrafts: [],
+            enableLabelWrap: label => this._enableLabelWrap(label),
+            enableEntryWrap: (entry, onSubmit) => this._enableEntryWrap(entry, onSubmit),
+            owner: this,
+        });
+        this._composerBox.add_child(this._composerDraftEditor.widget);
+
         const composerFooter = new St.BoxLayout({
             style_class: 'todo-composer-footer',
             y_align: Clutter.ActorAlign.CENTER,
@@ -377,21 +402,44 @@ export class TodoIndicator extends PanelMenu.Button {
 
         const symbol = event.get_key_symbol();
 
+        const focus = global.stage.get_key_focus();
+        const isTextFocus = focus instanceof St.Entry || focus instanceof Clutter.Text;
+        const focusParent = focus?.get_parent?.();
+        const isSubtaskEntryFocused = Boolean(
+            focus?.has_style_class_name?.('todo-subtask-inline-entry') ||
+            focusParent?.has_style_class_name?.('todo-subtask-inline-entry')
+        );
+
         if (symbol === Clutter.KEY_Escape) {
+            if (this._subtaskUi.editingSubtaskId !== null || this._subtaskUi.addingForTodoId !== null) {
+                this._clearSubtaskUi();
+                this._renderAndFocusMenu();
+                return Clutter.EVENT_STOP;
+            }
             if (this._edit.itemId !== null) {
+                if (this._edit.draftEditor?.cancelSubtaskEdit())
+                    return Clutter.EVENT_STOP;
                 this._cancelEditing();
                 return Clutter.EVENT_STOP;
             }
             if (this._composerOpen) {
+                if (this._composerDraftEditor?.cancelSubtaskEdit())
+                    return Clutter.EVENT_STOP;
                 this._closeComposer();
+                return Clutter.EVENT_STOP;
+            }
+            if (isSubtaskEntryFocused) {
+                if (this.menu.isOpen)
+                    this.menu.actor.grab_key_focus();
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         }
 
         const mods = event.get_state();
-        const focus = global.stage.get_key_focus();
-        const isTextFocus = focus instanceof St.Entry || focus instanceof Clutter.Text;
+        const hasSubtaskInput = this._subtaskUi.addingForTodoId !== null ||
+            this._subtaskUi.editingSubtaskId !== null ||
+            isSubtaskEntryFocused;
 
         const isCtrlOnly = (mods & (
             Clutter.ModifierType.CONTROL_MASK |
@@ -401,7 +449,7 @@ export class TodoIndicator extends PanelMenu.Button {
         )) === Clutter.ModifierType.CONTROL_MASK;
 
         if (isCtrlOnly && (symbol === Clutter.KEY_z || symbol === Clutter.KEY_Z)) {
-            if (isTextFocus || this._edit.itemId !== null || this._composerOpen)
+            if (isTextFocus || this._edit.itemId !== null || this._composerOpen || hasSubtaskInput)
                 return Clutter.EVENT_PROPAGATE;
             if (!this._undoStack.isEmpty) {
                 this._undoDelete();
@@ -410,7 +458,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return Clutter.EVENT_PROPAGATE;
         }
 
-        if (!this._composerOpen && this._edit.itemId === null &&
+        if (!this._composerOpen && this._edit.itemId === null && !hasSubtaskInput &&
             (symbol === Clutter.KEY_n || symbol === Clutter.KEY_N)) {
             const hasModifier = (mods & (
                 Clutter.ModifierType.SHIFT_MASK |
@@ -429,6 +477,7 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _openComposer() {
+        this._clearSubtaskUi();
         if (this._edit.itemId !== null) {
             this._clearEditState();
             this._render();
@@ -442,6 +491,7 @@ export class TodoIndicator extends PanelMenu.Button {
     _closeComposer() {
         this._composerOpen = false;
         this._entry.set_text('');
+        this._composerDraftEditor?.reset([]);
         this._clearComposerError();
         this._composerWrap.hide();
         if (this.menu.isOpen)
@@ -465,7 +515,9 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _submitComposer() {
-        const result = addTodo(this._store, this._entry.get_text());
+        const drafts = this._composerDraftEditor ? this._composerDraftEditor.getDrafts() : [];
+        const deps = drafts.length > 0 ? { subtasks: drafts } : undefined;
+        const result = addTodo(this._store, this._entry.get_text(), deps);
         if (!result.ok) {
             this._setComposerError(result.error);
             this._entry.grab_key_focus();
@@ -533,9 +585,18 @@ export class TodoIndicator extends PanelMenu.Button {
     _resetEditActors() {
         this._edit.entry?.disconnectObject(this);
         this._edit.entry?.clutter_text?.disconnectObject(this);
+        this._edit.draftEditor?.destroy();
         this._edit.entry = null;
         this._edit.card = null;
         this._edit.hint = null;
+        this._edit.draftEditor = null;
+    }
+
+    _clearSubtaskUi() {
+        this._subtaskUi.addingForTodoId = null;
+        this._subtaskUi.editingTodoId = null;
+        this._subtaskUi.editingSubtaskId = null;
+        this._subtaskUi.focusAddTodoId = null;
     }
 
     _clearEditState() {
@@ -550,6 +611,7 @@ export class TodoIndicator extends PanelMenu.Button {
         if (!target)
             return;
 
+        this._clearSubtaskUi();
         if (this._composerOpen)
             this._closeComposer();
 
@@ -598,6 +660,7 @@ export class TodoIndicator extends PanelMenu.Button {
         const result = updateTodo(this._store, this._edit.itemId, {
             title: this._edit.entry.get_text(),
             priority: this._edit.priority,
+            subtasks: this._edit.draftEditor ? this._edit.draftEditor.getDrafts() : undefined,
         });
         if (!result.ok) {
             this._setEditError(result.error);
@@ -671,12 +734,95 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _dismissTransientEditors() {
-        const hadTransientEditor = this._edit.itemId !== null || this._composerOpen;
+        const hadTransientEditor = this._edit.itemId !== null ||
+            this._composerOpen ||
+            this._subtaskUi.addingForTodoId !== null ||
+            this._subtaskUi.editingSubtaskId !== null;
+        this._clearSubtaskUi();
         if (this._edit.itemId !== null)
             this._clearEditState();
         if (this._composerOpen)
             this._closeComposer();
         return hadTransientEditor;
+    }
+
+    _toggleExpanded(todoId) {
+        this._dismissTransientEditors();
+        const result = toggleTodoExpanded(this._store, todoId);
+        if (!result.ok)
+            return;
+        this._commitStore(result.store, 'Could not update toggle state');
+        this._renderAndFocusMenu();
+    }
+
+    _openInlineSubtaskAdd(todoId) {
+        this._dismissTransientEditors();
+        this._subtaskUi.addingForTodoId = todoId;
+        this._subtaskUi.focusAddTodoId = todoId;
+        this._render();
+    }
+
+    _addSubtask(todoId, rawTitle) {
+        const result = addSubtask(this._store, todoId, rawTitle);
+        if (!result.ok)
+            return;
+
+        let nextStore = result.store;
+        if (!result.item.expanded) {
+            const expandedRes = toggleTodoExpanded(nextStore, todoId, true);
+            if (expandedRes.ok)
+                nextStore = expandedRes.store;
+        }
+
+        if (!this._commitStore(nextStore, 'Could not add subtask'))
+            return;
+
+        this._subtaskUi.addingForTodoId = null;
+        this._subtaskUi.editingTodoId = null;
+        this._subtaskUi.editingSubtaskId = null;
+        this._subtaskUi.focusAddTodoId = todoId;
+        this._render();
+    }
+
+    _toggleSubtaskDone(todoId, subtaskId) {
+        this._clearSubtaskUi();
+        const result = toggleSubtaskDone(this._store, todoId, subtaskId);
+        if (!result.ok)
+            return;
+        this._commitStore(result.store, 'Could not update subtask');
+        this._renderAndFocusMenu();
+    }
+
+    _startEditSubtask(todoId, subtaskId) {
+        if (this._edit.itemId !== null)
+            this._clearEditState();
+        if (this._composerOpen)
+            this._closeComposer();
+        this._subtaskUi.addingForTodoId = null;
+        this._subtaskUi.focusAddTodoId = null;
+        this._subtaskUi.editingTodoId = todoId;
+        this._subtaskUi.editingSubtaskId = subtaskId;
+        this._render();
+    }
+
+    _commitEditSubtask(todoId, subtaskId, rawTitle) {
+        const result = updateSubtask(this._store, todoId, subtaskId, rawTitle);
+        this._clearSubtaskUi();
+        if (!result.ok) {
+            this._renderAndFocusMenu();
+            return;
+        }
+        this._commitStore(result.store, 'Could not update subtask');
+        this._renderAndFocusMenu();
+    }
+
+    _deleteSubtask(todoId, subtaskId) {
+        this._clearSubtaskUi();
+        const result = deleteSubtask(this._store, todoId, subtaskId);
+        if (!result.ok)
+            return;
+        this._commitStore(result.store, 'Could not delete subtask');
+        this._renderAndFocusMenu();
     }
 
     _toggleDone(itemId) {
@@ -775,6 +921,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        let focusActor = null;
         const groups = groupTodosByStatus(this._store.items, {
             includeEmpty: this._drag.isActive,
         });
@@ -815,11 +962,41 @@ export class TodoIndicator extends PanelMenu.Button {
                     if (item.id === this._edit.itemId) {
                         groupBox.add_child(this._buildEditCard(item));
                     } else {
+                        const cardBox = new St.BoxLayout({
+                            orientation: Clutter.Orientation.VERTICAL,
+                            style_class: 'todo-card-box',
+                            x_expand: true,
+                        });
                         const row = this._buildItemCard(group, item);
-                        if (this._drag.isActive && item.id === this._drag.draggedItemId)
-                            row.add_style_class_name('todo-card-dragging');
-                        groupBox.add_child(row);
-                        cardEntries.push({ itemId: item.id, row });
+                        cardBox.add_child(row);
+
+                        const isDragged = this._drag.isActive && item.id === this._drag.draggedItemId;
+                        const showSubtasks = !isDragged &&
+                            (item.expanded || this._subtaskUi.addingForTodoId === item.id);
+                        if (showSubtasks) {
+                            const { section, focusActor: subFocus } = buildSubtaskSection({
+                                item,
+                                subtaskUi: this._subtaskUi,
+                                enableLabelWrap: label => this._enableLabelWrap(label),
+                                enableEntryWrap: (entry, onSubmit) => this._enableEntryWrap(entry, onSubmit),
+                                owner: this,
+                                callbacks: {
+                                    onToggleSubtask: (tid, sid) => this._toggleSubtaskDone(tid, sid),
+                                    onStartEditSubtask: (tid, sid) => this._startEditSubtask(tid, sid),
+                                    onCommitEditSubtask: (tid, sid, title) => this._commitEditSubtask(tid, sid, title),
+                                    onDeleteSubtask: (tid, sid) => this._deleteSubtask(tid, sid),
+                                    onAddSubtask: (tid, title) => this._addSubtask(tid, title),
+                                },
+                            });
+                            cardBox.add_child(section);
+                            if (subFocus)
+                                focusActor = subFocus;
+                        }
+
+                        if (isDragged)
+                            cardBox.add_style_class_name('todo-card-dragging');
+                        groupBox.add_child(cardBox);
+                        cardEntries.push({ itemId: item.id, row: cardBox });
                     }
                 }
             }
@@ -828,6 +1005,10 @@ export class TodoIndicator extends PanelMenu.Button {
             this._groupBoxes.set(group.key, groupBox);
             this._listBox.add_child(groupBox);
         }
+
+        this._subtaskUi.focusAddTodoId = null;
+        if (focusActor)
+            focusActor.grab_key_focus();
     }
 
     _buildItemCard(group, item) {
@@ -947,6 +1128,7 @@ export class TodoIndicator extends PanelMenu.Button {
             this
         );
 
+        const hasSubtasks = Array.isArray(item.subtasks) && item.subtasks.length > 0;
         const canMoveUp = item.status !== 'todo';
         const canMoveDown = item.status !== 'done';
 
@@ -955,6 +1137,17 @@ export class TodoIndicator extends PanelMenu.Button {
             opacity: 0,
             y_align: Clutter.ActorAlign.CENTER,
         });
+
+        let addSubtaskBtn = null;
+        if (!hasSubtasks) {
+            addSubtaskBtn = this._buildActionButton(
+                'list-add-symbolic',
+                'Add subtask',
+                true,
+                () => this._openInlineSubtaskAdd(item.id)
+            );
+            actionsBox.add_child(addSubtaskBtn);
+        }
 
         const moveUpBtn = this._buildActionButton(
             'go-up-symbolic',
@@ -991,6 +1184,8 @@ export class TodoIndicator extends PanelMenu.Button {
             else
                 row.remove_style_class_name('todo-card-hovered');
             actionsBox.opacity = hovered ? 255 : 0;
+            if (addSubtaskBtn)
+                addSubtaskBtn.reactive = hovered;
             moveUpBtn.reactive = hovered && canMoveUp;
             moveDownBtn.reactive = hovered && canMoveDown;
             deleteBtn.reactive = hovered;
@@ -998,6 +1193,14 @@ export class TodoIndicator extends PanelMenu.Button {
 
         row.add_child(checkboxBtn);
         row.add_child(bodyBtn);
+        if (hasSubtasks) {
+            row.add_child(buildSubtaskToggleButton({
+                item,
+                expanded: Boolean(item.expanded),
+                owner: this,
+                onToggle: () => this._toggleExpanded(item.id),
+            }));
+        }
         row.add_child(actionsBox);
         return row;
     }
@@ -1066,6 +1269,14 @@ export class TodoIndicator extends PanelMenu.Button {
         }
         syncPriorityButtons();
         card.add_child(picker);
+
+        this._edit.draftEditor = buildDraftSubtaskEditor({
+            initialDrafts: item.subtasks ?? [],
+            enableLabelWrap: label => this._enableLabelWrap(label),
+            enableEntryWrap: (entryWidget, onSubmit) => this._enableEntryWrap(entryWidget, onSubmit),
+            owner: this,
+        });
+        card.add_child(this._edit.draftEditor.widget);
 
         const footer = new St.BoxLayout({
             style_class: 'todo-edit-footer',
@@ -1263,6 +1474,8 @@ export class TodoIndicator extends PanelMenu.Button {
         this._groupBoxes = null;
         this._entry?.disconnectObject(this);
         this._entry?.clutter_text?.disconnectObject(this);
+        this._composerDraftEditor?.destroy();
+        this._composerDraftEditor = null;
         this._bannerBody?.disconnectObject(this);
         this._bannerBody?.clutter_text?.disconnectObject(this);
         this._clearEditState();
