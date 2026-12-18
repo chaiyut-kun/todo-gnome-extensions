@@ -5,8 +5,12 @@ Personal task tracking inside the GNOME Shell top bar, backed by a shared local 
 ## Language
 
 **TodoItem**:
-A single task tracked by the user, with a title, **Status**, **Priority**, and creation timestamp.
+A single task tracked by the user, with a title, **Status**, **Priority**, creation timestamp, ordered **Subtask**s, and persisted toggle-list `expanded` state.
 _Avoid_: Task, card, entry, note
+
+**Subtask**:
+A single-level checklist item (`id`, `title`, `done`) belonging to one parent **TodoItem**, displayed in a persisted toggle list and synchronized with parent **Status** via Auto-Done rules.
+_Avoid_: Child task, sub-item, nested todo
 
 **TodoStore**:
 The versioned collection of all **TodoItem**s persisted locally and shared across the extension and future tools.

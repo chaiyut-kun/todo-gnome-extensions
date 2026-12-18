@@ -2,6 +2,21 @@
 
 Archived session logs from [PROGRESS.md](../PROGRESS.md) for completed slices.
 
+## Slice 004 — `004-subtasks` (merged `3fe7d94`, PR #3)
+- 2026-12-18 — สร้าง throwaway UI prototype ของ Slice 004 ที่ `specs/004-subtasks/ui-prototype.html` (อิง Variant C `539×508px` + ตัวสลับโหมด Q1/Q2/Q3) สำหรับลอง UX ก่อนตัดสินใจปิด spec
+- 2026-12-18 — จบ `/speckit-specify` สำหรับ Slice `004-subtasks` (Q1: B Auto-Done, Q2: C Persisted toggle, Q3: C Both Inline + Edit/Composer; requirements checklist 16/16 PASS) → พร้อมทำ `/speckit-clarify`
+- 2026-12-18 — จบ `/speckit-clarify` สำหรับ Slice `004-subtasks` (4 คำถาม: เพิ่ม Subtask ใน Done ถอยกลับ In Progress, ใบ 0 รายการใช้ hover `+` / >=1 ใช้ chevron+counter, Enter แยกช่อง Subtask vs Title ใน Composer/Inline Edit, รีเซ็ต expanded เฉพาะเมื่อลบเหลือ 0) → พร้อมทำ `/speckit-checklist`
+- 2026-12-18 — จบ `/speckit-checklist` สำหรับ Slice `004-subtasks` (สร้าง `specs/004-subtasks/checklists/spec-review.md` 16 items) → รอ Gate 1 approve spec
+- 2026-12-18 — ผ่าน Gate 1 + จบ `/speckit-plan` สำหรับ Slice `004-subtasks` (สร้าง branch `004-subtasks`, `plan.md`, `research.md`, `data-model.md`, `contracts/core-api.md`, `quickstart.md`; Constitution Check 5/5 PASS) → พร้อมทำ `writing-plans` (`impl-plan.md`)
+- 2026-12-18 — จบ `writing-plans` สำหรับ Slice `004-subtasks` (`specs/004-subtasks/impl-plan.md`: Tasks 1–2 `[AI · opencode]`, Tasks 3–5 `[AI · Antigravity]`) → พร้อมรัน `/speckit-analyze`
+- 2026-12-18 — จบ `/speckit-analyze` สำหรับ Slice `004-subtasks` (0 CRITICAL; แก้ E1 เพิ่ม wrapped subtask test ใน Task 5 และ C1 อ้างอิง `data-model.md` ใน Task 1–2 แล้ว) → รอ Gate 2 approve plan
+- 2026-12-18 — ผ่าน Gate 2 สำหรับ Slice `004-subtasks` → เริ่ม implement Task 1 (`opencode` handoff)
+- 2026-12-18 — `opencode` ล้มเหลว (`Error: API key expired.`) → fallback ดึง Tasks 1–2 กลับมาทำใน Antigravity (ตาม `WORKFLOW.md` D15 & `opencode-handoff`)
+- 2026-12-18 — จบ Implement Tasks 1–5 สำหรับ Slice `004-subtasks` (`make check` 5/5 & 70/70 PASS, `make proof-all` 5/5 scenarios: `004_subtasks` + Slice 003 regression PASS) → พร้อมรัน `/speckit-converge` และ Gate 3
+- 2026-12-18 — จบ `/speckit-converge` สำหรับ Slice `004-subtasks`: Converged (0 findings; `make check` 70/70 PASS, `make proof-all` 5/5 PASS) → พร้อมรัน `/code-review` และ Gate 3 PR
+- 2026-12-18 — แก้ไขผล `/code-review` ครบ: เพิ่ม click-to-edit ใน `buildDraftSubtaskEditor` (`FR-007`), แก้ `Clutter.ActorAlign.FILL` บน draft label, ย้าย inline style ไป `stylesheet.css`, ยุบ `_mutateItemSubtasks` ใน `todoModel.js`, ยุบ UI button helpers ใน `subtaskSection.js`, และกัน `Escape` บน inline subtask entry ใน `todoIndicator.js` (`make check` 70/70 PASS, `make proof SCENARIO=004_subtasks` PASS) → รอ Gate 3 approve PR
+- 2026-12-18 — ผ่าน Gate 3, เปิด PR #3 และ squash-merge เข้า `main` (`3fe7d94`)
+
 ## Slice 003 — `003-status-move` (merged `0ca2096`, PR #2)
 - 2026-12-11 — จบ `/speckit-specify` สำหรับ Slice `003-status-move` (Q1: A, Q2: A, Q3: B) → พร้อมทำ `/speckit-clarify`
 - 2026-12-11 — จบ `/speckit-clarify` สำหรับ Slice `003-status-move` (3 คำถาม: จัดวางตาม Priority เมื่อย้ายด้วย checkbox/ปุ่ม, ปุ่ม `↑`/`↓` แสดงเมื่อ hover, ลากทั้งแถวด้วย drag threshold) → พร้อมทำ `/speckit-checklist`
