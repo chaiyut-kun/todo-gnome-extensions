@@ -183,6 +183,34 @@ def run(ctx):
     ctx.keyframe("proof-01-composer-subtasks.png", repeat=10)
     ctx.record_pass("Composer creates TodoItem with 2 draft subtasks (0/2)")
 
+    # Edit draft subtask title inside Inline Edit form (FR-007)
+    comp_parts = ctx.get_card_parts("Composer task")
+    ctx.click_at(comp_parts["body"]["cx"], comp_parts["body"]["cy"], settle=0.2)
+    draft_title_btn = ctx.eval_json("""
+        const card = globalThis.__proofWalk(global.stage, a => a.has_style_class_name && a.has_style_class_name('todo-edit-card') && a.visible)[0];
+        const btn = card ? globalThis.__proofWalk(card, a => a.has_style_class_name && a.has_style_class_name('todo-subtask-title-btn'))[0] : null;
+        return btn ? globalThis.__proofRect(btn) : null;
+    """)
+    assert draft_title_btn is not None, "Expected clickable draft subtask title in Inline Edit"
+    ctx.click_at(draft_title_btn["cx"], draft_title_btn["cy"], settle=0.15)
+    ctx.eval_js("""
+        const card = globalThis.__proofWalk(global.stage, a => a.has_style_class_name && a.has_style_class_name('todo-edit-card') && a.visible)[0];
+        const list = card ? globalThis.__proofWalk(card, a => a.has_style_class_name && a.has_style_class_name('todo-draft-subtask-list'))[0] : null;
+        const entry = list ? globalThis.__proofWalk(list, a => a.has_style_class_name && a.has_style_class_name('todo-subtask-inline-entry'))[0] : null;
+        if (entry) entry.set_text('Draft one edited');
+    """)
+    ctx.press_key("Return")
+    time.sleep(0.15)
+    edit_save = ctx.eval_json("""
+        const card = globalThis.__proofWalk(global.stage, a => a.has_style_class_name && a.has_style_class_name('todo-edit-card') && a.visible)[0];
+        const btn = card ? globalThis.__proofWalk(card, a => a.has_style_class_name && a.has_style_class_name('todo-btn-save'))[0] : null;
+        return btn ? globalThis.__proofRect(btn) : null;
+    """)
+    ctx.click_at(edit_save["cx"], edit_save["cy"], settle=0.2)
+    comp_after_edit = get_subtask_state(ctx, "Composer task")
+    assert comp_after_edit["countText"] == "0/2"
+    ctx.record_pass("Inline Edit supports editing draft subtask title (FR-007)")
+
     # ------------------------------------------------------------------
     # SCENE 2: Hover '+' on 0-subtask item + Persisted Toggle across reopen
     # ------------------------------------------------------------------

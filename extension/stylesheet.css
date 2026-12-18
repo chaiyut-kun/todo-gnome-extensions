@@ -743,6 +743,10 @@
     padding-bottom: 4px;
 }
 
+.todo-draft-subtask-list {
+    spacing: 3px;
+}
+
 .todo-draft-subtask-row {
     padding: 3px 6px;
     border-radius: 6px;

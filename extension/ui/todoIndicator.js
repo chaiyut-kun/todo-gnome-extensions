@@ -402,6 +402,14 @@ export class TodoIndicator extends PanelMenu.Button {
 
         const symbol = event.get_key_symbol();
 
+        const focus = global.stage.get_key_focus();
+        const isTextFocus = focus instanceof St.Entry || focus instanceof Clutter.Text;
+        const focusParent = focus?.get_parent?.();
+        const isSubtaskEntryFocused = Boolean(
+            focus?.has_style_class_name?.('todo-subtask-inline-entry') ||
+            focusParent?.has_style_class_name?.('todo-subtask-inline-entry')
+        );
+
         if (symbol === Clutter.KEY_Escape) {
             if (this._subtaskUi.editingSubtaskId !== null || this._subtaskUi.addingForTodoId !== null) {
                 this._clearSubtaskUi();
@@ -409,21 +417,29 @@ export class TodoIndicator extends PanelMenu.Button {
                 return Clutter.EVENT_STOP;
             }
             if (this._edit.itemId !== null) {
+                if (this._edit.draftEditor?.cancelSubtaskEdit())
+                    return Clutter.EVENT_STOP;
                 this._cancelEditing();
                 return Clutter.EVENT_STOP;
             }
             if (this._composerOpen) {
+                if (this._composerDraftEditor?.cancelSubtaskEdit())
+                    return Clutter.EVENT_STOP;
                 this._closeComposer();
+                return Clutter.EVENT_STOP;
+            }
+            if (isSubtaskEntryFocused) {
+                if (this.menu.isOpen)
+                    this.menu.actor.grab_key_focus();
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         }
 
         const mods = event.get_state();
-        const focus = global.stage.get_key_focus();
-        const isTextFocus = focus instanceof St.Entry || focus instanceof Clutter.Text;
         const hasSubtaskInput = this._subtaskUi.addingForTodoId !== null ||
-            this._subtaskUi.editingSubtaskId !== null;
+            this._subtaskUi.editingSubtaskId !== null ||
+            isSubtaskEntryFocused;
 
         const isCtrlOnly = (mods & (
             Clutter.ModifierType.CONTROL_MASK |

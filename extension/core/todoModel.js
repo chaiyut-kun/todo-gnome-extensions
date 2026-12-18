@@ -521,6 +521,49 @@ function _applyAutoDoneSync(store, itemId, previousStatus) {
     return { ok: true, store, item, statusChanged: false };
 }
 
+function _mutateItemSubtasks(store, todoId, mutator) {
+    const index = store.items.findIndex(item => item.id === todoId);
+    if (index === -1)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const previousItem = store.items[index];
+    const existingSubtasks = Array.isArray(previousItem.subtasks) ? previousItem.subtasks : [];
+    const mutation = mutator(previousItem, existingSubtasks);
+    if (!mutation.ok)
+        return mutation;
+
+    const updatedItem = {
+        ...previousItem,
+        subtasks: mutation.subtasks,
+        ...(mutation.expanded !== undefined ? { expanded: mutation.expanded } : {}),
+    };
+
+    const items = store.items.slice();
+    items[index] = updatedItem;
+    const nextStore = { ...store, items };
+
+    if (mutation.syncAutoDone) {
+        const synced = _applyAutoDoneSync(nextStore, todoId, previousItem.status);
+        if (!synced.ok)
+            return synced;
+        return {
+            ok: true,
+            store: synced.store,
+            item: synced.item,
+            ...(mutation.subtask !== undefined ? { subtask: mutation.subtask } : {}),
+            statusChanged: synced.statusChanged,
+        };
+    }
+
+    return {
+        ok: true,
+        store: nextStore,
+        item: updatedItem,
+        ...(mutation.subtask !== undefined ? { subtask: mutation.subtask } : {}),
+        statusChanged: false,
+    };
+}
+
 /**
  * Pure function: append a new unchecked Subtask to a TodoItem.
  * Moves a `done` parent back to `in_progress` at the top of its Priority tier.
@@ -529,11 +572,6 @@ export function addSubtask(store, todoId, rawTitle, deps = {}) {
     if (!isNonEmptyString(rawTitle))
         return { ok: false, error: EMPTY_TITLE_ERROR };
 
-    const index = store.items.findIndex(item => item.id === todoId);
-    if (index === -1)
-        return { ok: false, error: NOT_FOUND_ERROR };
-
-    const previousItem = store.items[index];
     const idGenerator = deps.idGenerator ?? (() => GLib.uuid_string_random());
     const subtask = {
         id: idGenerator(),
@@ -541,61 +579,34 @@ export function addSubtask(store, todoId, rawTitle, deps = {}) {
         done: false,
     };
 
-    const existingSubtasks = Array.isArray(previousItem.subtasks) ? previousItem.subtasks : [];
-    const updatedItem = {
-        ...previousItem,
-        subtasks: [...existingSubtasks, subtask],
-    };
-
-    const items = store.items.slice();
-    items[index] = updatedItem;
-    const synced = _applyAutoDoneSync({ ...store, items }, todoId, previousItem.status);
-    if (!synced.ok)
-        return synced;
-
-    return {
+    return _mutateItemSubtasks(store, todoId, (_item, existing) => ({
         ok: true,
-        store: synced.store,
-        item: synced.item,
+        subtasks: [...existing, subtask],
         subtask,
-        statusChanged: synced.statusChanged,
-    };
+        syncAutoDone: true,
+    }));
 }
 
 /**
  * Pure function: toggle a Subtask's `done` flag and apply Auto-Done parent sync.
  */
 export function toggleSubtaskDone(store, todoId, subtaskId) {
-    const index = store.items.findIndex(item => item.id === todoId);
-    if (index === -1)
-        return { ok: false, error: NOT_FOUND_ERROR };
+    return _mutateItemSubtasks(store, todoId, (_item, existing) => {
+        const subIndex = existing.findIndex(s => s.id === subtaskId);
+        if (subIndex === -1)
+            return { ok: false, error: SUBTASK_NOT_FOUND_ERROR };
 
-    const previousItem = store.items[index];
-    const existingSubtasks = Array.isArray(previousItem.subtasks) ? previousItem.subtasks : [];
-    const subIndex = existingSubtasks.findIndex(s => s.id === subtaskId);
-    if (subIndex === -1)
-        return { ok: false, error: SUBTASK_NOT_FOUND_ERROR };
+        const updatedSubtask = { ...existing[subIndex], done: !existing[subIndex].done };
+        const nextSubtasks = existing.slice();
+        nextSubtasks[subIndex] = updatedSubtask;
 
-    const updatedSubtask = {
-        ...existingSubtasks[subIndex],
-        done: !existingSubtasks[subIndex].done,
-    };
-    const nextSubtasks = existingSubtasks.slice();
-    nextSubtasks[subIndex] = updatedSubtask;
-
-    const items = store.items.slice();
-    items[index] = { ...previousItem, subtasks: nextSubtasks };
-    const synced = _applyAutoDoneSync({ ...store, items }, todoId, previousItem.status);
-    if (!synced.ok)
-        return synced;
-
-    return {
-        ok: true,
-        store: synced.store,
-        item: synced.item,
-        subtask: updatedSubtask,
-        statusChanged: synced.statusChanged,
-    };
+        return {
+            ok: true,
+            subtasks: nextSubtasks,
+            subtask: updatedSubtask,
+            syncAutoDone: true,
+        };
+    });
 }
 
 /**
@@ -605,67 +616,43 @@ export function updateSubtask(store, todoId, subtaskId, rawTitle) {
     if (!isNonEmptyString(rawTitle))
         return { ok: false, error: EMPTY_TITLE_ERROR };
 
-    const index = store.items.findIndex(item => item.id === todoId);
-    if (index === -1)
-        return { ok: false, error: NOT_FOUND_ERROR };
+    const res = _mutateItemSubtasks(store, todoId, (_item, existing) => {
+        const subIndex = existing.findIndex(s => s.id === subtaskId);
+        if (subIndex === -1)
+            return { ok: false, error: SUBTASK_NOT_FOUND_ERROR };
 
-    const previousItem = store.items[index];
-    const existingSubtasks = Array.isArray(previousItem.subtasks) ? previousItem.subtasks : [];
-    const subIndex = existingSubtasks.findIndex(s => s.id === subtaskId);
-    if (subIndex === -1)
-        return { ok: false, error: SUBTASK_NOT_FOUND_ERROR };
+        const updatedSubtask = { ...existing[subIndex], title: rawTitle.trim() };
+        const nextSubtasks = existing.slice();
+        nextSubtasks[subIndex] = updatedSubtask;
 
-    const updatedSubtask = {
-        ...existingSubtasks[subIndex],
-        title: rawTitle.trim(),
-    };
-    const nextSubtasks = existingSubtasks.slice();
-    nextSubtasks[subIndex] = updatedSubtask;
-
-    const updatedItem = { ...previousItem, subtasks: nextSubtasks };
-    const items = store.items.slice();
-    items[index] = updatedItem;
-
-    return {
-        ok: true,
-        store: { ...store, items },
-        item: updatedItem,
-        subtask: updatedSubtask,
-    };
+        return {
+            ok: true,
+            subtasks: nextSubtasks,
+            subtask: updatedSubtask,
+            syncAutoDone: false,
+        };
+    });
+    if (!res.ok)
+        return res;
+    return { ok: true, store: res.store, item: res.item, subtask: res.subtask };
 }
 
 /**
  * Pure function: remove a Subtask. Auto-collapses if 0 remain; Auto-Dones if >= 1 remain and all are done.
  */
 export function deleteSubtask(store, todoId, subtaskId) {
-    const index = store.items.findIndex(item => item.id === todoId);
-    if (index === -1)
-        return { ok: false, error: NOT_FOUND_ERROR };
+    return _mutateItemSubtasks(store, todoId, (item, existing) => {
+        if (!existing.some(s => s.id === subtaskId))
+            return { ok: false, error: SUBTASK_NOT_FOUND_ERROR };
 
-    const previousItem = store.items[index];
-    const existingSubtasks = Array.isArray(previousItem.subtasks) ? previousItem.subtasks : [];
-    if (!existingSubtasks.some(s => s.id === subtaskId))
-        return { ok: false, error: SUBTASK_NOT_FOUND_ERROR };
-
-    const nextSubtasks = existingSubtasks.filter(s => s.id !== subtaskId);
-    const updatedItem = {
-        ...previousItem,
-        subtasks: nextSubtasks,
-        expanded: nextSubtasks.length === 0 ? false : previousItem.expanded,
-    };
-
-    const items = store.items.slice();
-    items[index] = updatedItem;
-    const synced = _applyAutoDoneSync({ ...store, items }, todoId, previousItem.status);
-    if (!synced.ok)
-        return synced;
-
-    return {
-        ok: true,
-        store: synced.store,
-        item: synced.item,
-        statusChanged: synced.statusChanged,
-    };
+        const nextSubtasks = existing.filter(s => s.id !== subtaskId);
+        return {
+            ok: true,
+            subtasks: nextSubtasks,
+            expanded: nextSubtasks.length === 0 ? false : item.expanded,
+            syncAutoDone: true,
+        };
+    });
 }
 
 /**

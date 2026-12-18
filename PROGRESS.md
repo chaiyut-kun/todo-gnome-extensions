@@ -5,9 +5,9 @@
 ## Now
 - **Slice:** 004-subtasks
 - **Branch:** 004-subtasks
-- **Step:** ผ่าน Gate 2 → กำลัง implement Task 1 (`[AI · opencode]`: pure core subtask model & Auto-Done sync)
-- **Task:** Task 1 of `specs/004-subtasks/impl-plan.md`
-- **Blocked / รอ decision:** —
+- **Step:** แก้ไขผล `/code-review` ครบ (`make check` 5/5 & 70/70 PASS, `make proof SCENARIO=004_subtasks` PASS) → รอ **Gate 3: approve PR**
+- **Task:** —
+- **Blocked / รอ decision:** รอ user approve Gate 3 เพื่อ push branch `004-subtasks` และเปิด PR เข้า `main`
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
@@ -22,7 +22,7 @@
 | 001-panel-indicator-create-list | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
+| 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ |
 | 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
@@ -49,4 +49,8 @@
 - 2026-12-18 — จบ `writing-plans` สำหรับ Slice `004-subtasks` (`specs/004-subtasks/impl-plan.md`: Tasks 1–2 `[AI · opencode]`, Tasks 3–5 `[AI · Antigravity]`) → พร้อมรัน `/speckit-analyze`
 - 2026-12-18 — จบ `/speckit-analyze` สำหรับ Slice `004-subtasks` (0 CRITICAL; แก้ E1 เพิ่ม wrapped subtask test ใน Task 5 และ C1 อ้างอิง `data-model.md` ใน Task 1–2 แล้ว) → รอ Gate 2 approve plan
 - 2026-12-18 — ผ่าน Gate 2 สำหรับ Slice `004-subtasks` → เริ่ม implement Task 1 (`opencode` handoff)
+- 2026-12-18 — `opencode` ล้มเหลว (`Error: API key expired.`) → fallback ดึง Tasks 1–2 กลับมาทำใน Antigravity (ตาม `WORKFLOW.md` D15 & `opencode-handoff`)
+- 2026-12-18 — จบ Implement Tasks 1–5 สำหรับ Slice `004-subtasks` (`make check` 5/5 & 70/70 PASS, `make proof-all` 5/5 scenarios: `004_subtasks` + Slice 003 regression PASS) → พร้อมรัน `/speckit-converge` และ Gate 3
+- 2026-12-18 — จบ `/speckit-converge` สำหรับ Slice `004-subtasks`: Converged (0 findings; `make check` 70/70 PASS, `make proof-all` 5/5 PASS) → พร้อมรัน `/code-review` และ Gate 3 PR
+- 2026-12-18 — แก้ไขผล `/code-review` ครบ: เพิ่ม click-to-edit ใน `buildDraftSubtaskEditor` (`FR-007`), แก้ `Clutter.ActorAlign.FILL` บน draft label, ย้าย inline style ไป `stylesheet.css`, ยุบ `_mutateItemSubtasks` ใน `todoModel.js`, ยุบ UI button helpers ใน `subtaskSection.js`, และกัน `Escape` บน inline subtask entry ใน `todoIndicator.js` (`make check` 70/70 PASS, `make proof SCENARIO=004_subtasks` PASS) → รอ Gate 3 approve PR
 - 2026-12-18 — สร้าง throwaway UI prototype ของ Slice 004 ที่ `specs/004-subtasks/ui-prototype.html` (อิง Variant C `539×508px` + ตัวสลับโหมด Q1/Q2/Q3) สำหรับลอง UX ก่อนตัดสินใจปิด spec
