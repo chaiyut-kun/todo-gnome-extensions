@@ -64,16 +64,25 @@ export function parseStore(jsonText) {
     if (!Array.isArray(data.items))
         return corruptResult('Store items must be an array');
 
+    const normalizedItems = [];
     for (let i = 0; i < data.items.length; i++) {
-        const itemError = validateTodoItem(data.items[i], i);
+        const item = data.items[i];
+        const itemError = validateTodoItem(item, i);
         if (itemError !== null)
             return corruptResult(itemError);
+        normalizedItems.push({
+            ...item,
+            subtasks: Array.isArray(item.subtasks)
+                ? item.subtasks.map(s => ({ ...s, title: s.title.trim() }))
+                : [],
+            expanded: typeof item.expanded === 'boolean' ? item.expanded : false,
+        });
     }
 
     return {
         ok: true,
         status: 'loaded',
-        store: data,
+        store: { ...data, items: normalizedItems },
     };
 }
 

@@ -236,6 +236,7 @@ test('forward compatibility preserves extra fields on store and items', () => {
                     priority: 'medium',
                     createdAt: '2026-12-10T00:00:00.000Z',
                     subtasks: [{ id: 's1', title: 'Sub', done: false }],
+                    expanded: false,
                 },
             ],
         };
@@ -250,4 +251,82 @@ test('forward compatibility preserves extra fields on store and items', () => {
             store: futureStore,
         });
     });
+});
+
+test('parseStore normalizes legacy v1 items missing subtasks and expanded', () => {
+    const legacyJson = JSON.stringify({
+        version: 1,
+        items: [
+            {
+                id: 'legacy-1',
+                title: 'Legacy task',
+                status: 'in_progress',
+                priority: 'high',
+                createdAt: '2026-12-10T00:00:00.000Z',
+            },
+        ],
+    });
+
+    const result = parseStore(legacyJson);
+    assertEqual(result.ok, true);
+    assertEqual(result.status, 'loaded');
+    assertDeepEqual(result.store.items[0].subtasks, []);
+    assertEqual(result.store.items[0].expanded, false);
+});
+
+test('saveStoreAtomic and loadStore round-trip preserves subtasks and expanded state', () => {
+    withTempDir(dir => {
+        const filePath = GLib.build_filenamev([dir, 'todos.json']);
+        const store = {
+            version: 1,
+            items: [
+                {
+                    id: 'id-1',
+                    title: 'With subtasks',
+                    status: 'todo',
+                    priority: 'medium',
+                    createdAt: '2026-12-18T10:00:00.000Z',
+                    expanded: true,
+                    subtasks: [
+                        { id: 's1', title: 'First', done: true },
+                        { id: 's2', title: 'Second', done: false },
+                    ],
+                },
+            ],
+        };
+
+        assertDeepEqual(saveStoreAtomic(filePath, store), { ok: true });
+        const loaded = loadStore(filePath);
+        assertDeepEqual(loaded, { ok: true, status: 'loaded', store });
+    });
+});
+
+test('parseStore rejects malformed subtasks and non-boolean expanded as corrupt', () => {
+    const baseItem = {
+        id: 'id-1',
+        title: 'Task',
+        status: 'todo',
+        priority: 'medium',
+        createdAt: '2026-12-18T10:00:00.000Z',
+    };
+
+    const invalidShapes = [
+        { ...baseItem, subtasks: 'not-an-array' },
+        { ...baseItem, subtasks: [{ id: 's1', title: '   ', done: false }] },
+        { ...baseItem, subtasks: [{ id: 's1', title: 'Valid', done: 'yes' }] },
+        {
+            ...baseItem,
+            subtasks: [
+                { id: 'dup', title: 'One', done: false },
+                { id: 'dup', title: 'Two', done: true },
+            ],
+        },
+        { ...baseItem, expanded: 'true' },
+    ];
+
+    for (const badItem of invalidShapes) {
+        const result = parseStore(JSON.stringify({ version: 1, items: [badItem] }));
+        assertEqual(result.ok, false);
+        assertEqual(result.status, 'corrupt');
+    }
 });
