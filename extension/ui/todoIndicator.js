@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -17,6 +18,7 @@ import {
     restoreTodo,
     moveTodo,
     toggleTodoDone,
+    toggleTodoInProgress,
     stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
@@ -28,6 +30,7 @@ import { DragController } from './dragController.js';
 const COMPOSER_DEFAULT_HINT = 'Enter to save · Esc to cancel';
 const LINE_SPACING_PX = 4;
 const STATUS_SCROLL_DURATION_MS = 500;
+const COPY_FEEDBACK_MS = 1500;
 
 function statusSlug(status) {
     return status.replace('_', '-');
@@ -55,6 +58,7 @@ export class TodoIndicator extends PanelMenu.Button {
             : this._buildLoadBanner(initialLoadResult);
         this._composerOpen = false;
         this._composerError = null;
+        this._copyFeedbackTimerId = 0;
         this._undoStack = new UndoStack();
         this._edit = {
             itemId: null,
@@ -305,6 +309,14 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         footer.add_child(this._newBtn);
 
+        this._copyFeedbackLabel = new St.Label({
+            text: 'Copied!',
+            style_class: 'todo-copy-feedback',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        footer.add_child(this._copyFeedbackLabel);
+
         const hints = new St.BoxLayout({
             style_class: 'todo-footer-hints',
             y_align: Clutter.ActorAlign.CENTER,
@@ -330,6 +342,7 @@ export class TodoIndicator extends PanelMenu.Button {
             (_menu, isOpen) => {
                 if (!isOpen) {
                     this._stopScrollAnimation();
+                    this._clearCopyFeedback();
                     this._drag.cleanup();
                     this._dismissTransientEditors();
                     if (!this._undoStack.isEmpty) {
@@ -670,6 +683,37 @@ export class TodoIndicator extends PanelMenu.Button {
         this._applyStatusResult(toggleTodoDone(this._store, itemId));
     }
 
+    _toggleInProgress(itemId) {
+        this._applyStatusResult(toggleTodoInProgress(this._store, itemId));
+    }
+
+    _copyItemTitle(title) {
+        St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, title);
+        this._showCopyFeedback();
+    }
+
+    _showCopyFeedback() {
+        this._clearCopyFeedback();
+        this._copyFeedbackLabel?.show();
+        this._copyFeedbackTimerId = GLib.timeout_add(
+            GLib.PRIORITY_DEFAULT,
+            COPY_FEEDBACK_MS,
+            () => {
+                this._copyFeedbackTimerId = 0;
+                this._copyFeedbackLabel?.hide();
+                return GLib.SOURCE_REMOVE;
+            }
+        );
+    }
+
+    _clearCopyFeedback() {
+        if (this._copyFeedbackTimerId !== 0) {
+            GLib.source_remove(this._copyFeedbackTimerId);
+            this._copyFeedbackTimerId = 0;
+        }
+        this._copyFeedbackLabel?.hide();
+    }
+
     _stepStatus(itemId, direction) {
         this._applyStatusResult(stepTodoStatus(this._store, itemId, direction));
     }
@@ -868,8 +912,30 @@ export class TodoIndicator extends PanelMenu.Button {
         bodyBtn.connectObject(
             'button-press-event',
             (_actor, event) => {
-                if (this._edit.itemId !== item.id)
-                    this._drag.startCandidate(item, row, event);
+                if (this._edit.itemId === item.id)
+                    return Clutter.EVENT_PROPAGATE;
+                if (event.get_button() === Clutter.BUTTON_SECONDARY) {
+                    const state = event.get_state();
+                    if ((state & Clutter.ModifierType.MOD1_MASK) !== 0) {
+                        this._copyItemTitle(item.title);
+                        return Clutter.EVENT_STOP;
+                    }
+                    if ((state & Clutter.ModifierType.SHIFT_MASK) !== 0) {
+                        this._toggleInProgress(item.id);
+                        return Clutter.EVENT_STOP;
+                    }
+                    return Clutter.EVENT_PROPAGATE;
+                }
+                this._drag.startCandidate(item, row, event);
+                return Clutter.EVENT_PROPAGATE;
+            },
+            'button-release-event',
+            (_actor, event) => {
+                if (event.get_button() === Clutter.BUTTON_SECONDARY) {
+                    const state = event.get_state();
+                    if ((state & (Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.SHIFT_MASK)) !== 0)
+                        return Clutter.EVENT_STOP;
+                }
                 return Clutter.EVENT_PROPAGATE;
             },
             'clicked',
@@ -1186,6 +1252,7 @@ export class TodoIndicator extends PanelMenu.Button {
 
     _onDestroy() {
         this._stopScrollAnimation();
+        this._clearCopyFeedback();
         this._drag.cleanup();
         this.menu?.disconnectObject(this);
         this.menu?.actor?.disconnectObject(this);

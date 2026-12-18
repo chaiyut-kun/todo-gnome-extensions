@@ -378,10 +378,10 @@ git commit -m "feat(core): add toggleTodoInProgress with priority placement"
 - Modify: `extension/ui/todoIndicator.js`
 - Modify: `extension/stylesheet.css`
 
-- [ ] **Step 1**: Import `GLib` and `toggleTodoInProgress`; add `COPY_FEEDBACK_MS = 1500` and `_copyFeedbackLabel` in Footer Dock + `.todo-copy-feedback` in `extension/stylesheet.css`.
-- [ ] **Step 2**: Implement `_copyItemTitle(title)`, `_showCopyFeedback()`, `_clearCopyFeedback()`, and `_toggleInProgress(itemId)` with timer cleanup in `open-state-changed` (`!isOpen`) and `_onDestroy()`.
-- [ ] **Step 3**: Intercept `Clutter.BUTTON_SECONDARY` with `MOD1_MASK` (Alt) / `SHIFT_MASK` (Shift) on `bodyBtn` (`button-press-event` & `button-release-event`) returning `Clutter.EVENT_STOP` without triggering edit or drag.
-- [ ] **Step 4**: Run `make check` and commit cleanly before Task 11.
+- [x] **Step 1**: Import `GLib` and `toggleTodoInProgress`; add `COPY_FEEDBACK_MS = 1500` and `_copyFeedbackLabel` in Footer Dock + `.todo-copy-feedback` in `extension/stylesheet.css`.
+- [x] **Step 2**: Implement `_copyItemTitle(title)`, `_showCopyFeedback()`, `_clearCopyFeedback()`, and `_toggleInProgress(itemId)` with timer cleanup in `open-state-changed` (`!isOpen`) and `_onDestroy()`.
+- [x] **Step 3**: Intercept `Clutter.BUTTON_SECONDARY` with `MOD1_MASK` (Alt) / `SHIFT_MASK` (Shift) on `bodyBtn` (`button-press-event` & `button-release-event`) returning `Clutter.EVENT_STOP` without triggering edit or drag.
+- [x] **Step 4**: Run `make check` and commit cleanly before Task 11.
 
 ```bash
 git add extension/ui/todoIndicator.js extension/stylesheet.css

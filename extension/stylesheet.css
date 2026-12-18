@@ -403,6 +403,15 @@
     background-color: rgba(98, 160, 234, 0.12);
 }
 
+.todo-copy-feedback {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #57e389;
+    background-color: rgba(87, 227, 137, 0.14);
+}
+
 .todo-footer-hints {
     spacing: 4px;
     color: #777570;
