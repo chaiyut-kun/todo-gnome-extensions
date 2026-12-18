@@ -44,3 +44,18 @@ Enable the extension inside the devkit session (per `gnome-devkit-test` skill) a
    - Close and reopen `Todo Popover` (and restart devkit session) → all status and order changes persist.
 5. **Layout & Typography (`FR-012`)**:
    - Verify `Todo Popover` is `539px` wide (+20% from `449px`) and all text is `+4px` larger (main task title `17px`), with long titles wrapping cleanly alongside checkbox and `↑`/`↓`/`Delete` buttons.
+6. **Multi-line Text Wrapping & Row Centering (`FR-013`)**:
+   - Verify long titles, Inline Edit, Inline Composer, and Banner soft-wrap (`WORD_CHAR`, `NONE` ellipsize) with `4px` Pango inter-line spacing, `Enter` in inputs saves immediately without `\n`, and row controls stay vertically centered on 1-line and multi-line cards.
+7. **Overview Bar Click-to-Scroll (`FR-014`)**:
+   - Hovering/clicking a non-empty `Status` (`count > 0`) in the Overview Bar eases (`0.5s`) scroll to that `StatusGroup` without closing Inline Edit/Composer; `count === 0` is disabled.
+8. **Right-Click Shortcuts (`FR-015`)**:
+   - `Alt + Right Click` on a `TodoItem` copies its `title` to `CLIPBOARD` and shows `"Copied!"` feedback (`1.5s`) without closing `Todo Popover` or opening edit.
+   - `Shift + Right Click` toggles `In Progress` (`To Do`/`Done` → `In Progress`, `In Progress` → `To Do`) placed by priority order.
+
+## 3. Automated Headless UI Visual & Video Proof
+
+```bash
+make proof-all
+```
+
+Covers `003_status_move`, `003_text_wrap`, `003_status_jump`, and `003_right_click_actions`.

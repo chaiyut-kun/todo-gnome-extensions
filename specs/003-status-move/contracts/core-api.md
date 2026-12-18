@@ -17,6 +17,12 @@ export const PRIORITY_WEIGHT = { high: 0, medium: 1, low: 2 };
   - `{ ok: true, store: TodoStore, item: TodoItem }`
   - `{ ok: false, error: 'Todo item not found' }` if `id` does not exist.
 
+### `toggleTodoInProgress(store, id)`
+- **Purpose**: Toggle `in_progress` status via `Shift + Right Click` (`todo`/`done` → `in_progress`; `in_progress` → `todo`), placing the item into the target `StatusGroup` by priority order (`high` → `medium` → `low`, top of matching tier).
+- **Returns**:
+  - `{ ok: true, store: TodoStore, item: TodoItem }`
+  - `{ ok: false, error: 'Todo item not found' }` if `id` does not exist.
+
 ### `stepTodoStatus(store, id, direction)`
 - **Parameters**:
   - `direction`: `'up' | 'down'` (or `-1 | 1`)
