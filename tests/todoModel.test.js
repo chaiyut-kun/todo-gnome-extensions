@@ -17,6 +17,14 @@ import {
     stepTodoStatus,
     groupTodosByStatus,
     getStatusCounts,
+    validateSubtask,
+    validateTodoItem,
+    addSubtask,
+    toggleSubtaskDone,
+    updateSubtask,
+    deleteSubtask,
+    toggleTodoExpanded,
+    getSubtaskProgress,
 } from '../extension/core/todoModel.js';
 
 const FIXED_DEPS = {
@@ -60,6 +68,8 @@ test('createTodoItem trims the title and applies defaults', () => {
         status: 'todo',
         priority: 'medium',
         createdAt: '2026-12-10T00:00:00.000Z',
+        subtasks: [],
+        expanded: false,
     });
 });
 
@@ -735,4 +745,351 @@ test('stepTodoStatus rejects unknown id and invalid direction', () => {
         assertEqual(badDir.ok, false, `dir=${JSON.stringify(dir)}`);
         assertEqual(badDir.error, 'Invalid direction');
     }
+});
+
+// ---------------------------------------------------------------------------
+// Slice 004: Subtasks, Auto-Done sync & persisted expanded state
+// ---------------------------------------------------------------------------
+
+function makeSubtaskIdGen(prefix = 'sub') {
+    let n = 0;
+    return () => {
+        n += 1;
+        return `${prefix}-${n}`;
+    };
+}
+
+test('createTodoItem and addTodo support initial deps.subtasks and reject empty subtask titles', () => {
+    const idGen = makeSubtaskIdGen('id');
+    const created = createTodoItem('Ship release', {
+        idGenerator: idGen,
+        now: FIXED_DEPS.now,
+        subtasks: ['  Write notes  ', { title: 'Tag release', done: true }],
+    });
+    assertDeepEqual(created, {
+        id: 'id-1',
+        title: 'Ship release',
+        status: 'todo',
+        priority: 'medium',
+        createdAt: '2026-12-10T00:00:00.000Z',
+        subtasks: [
+            { id: 'id-2', title: 'Write notes', done: false },
+            { id: 'id-3', title: 'Tag release', done: true },
+        ],
+        expanded: false,
+    });
+
+    const added = addTodo(createEmptyStore(), 'Plan sprint', {
+        idGenerator: makeSubtaskIdGen('s'),
+        now: FIXED_DEPS.now,
+        subtasks: ['Draft goals'],
+    });
+    assertEqual(added.ok, true);
+    assertDeepEqual(added.item.subtasks, [{ id: 's-2', title: 'Draft goals', done: false }]);
+
+    const bad = addTodo(createEmptyStore(), 'Plan sprint', {
+        ...FIXED_DEPS,
+        subtasks: ['   '],
+    });
+    assertEqual(bad.ok, false);
+    assertEqual(bad.error, 'Title cannot be empty');
+});
+
+test('validateSubtask and validateTodoItem validate optional subtasks and expanded', () => {
+    assertEqual(validateSubtask({ id: 's1', title: 'Check', done: false }, 0), null);
+    assertEqual(typeof validateSubtask({ id: '', title: 'Check', done: false }, 0), 'string');
+    assertEqual(typeof validateSubtask({ id: 's1', title: '   ', done: false }, 0), 'string');
+    assertEqual(typeof validateSubtask({ id: 's1', title: 'Check', done: 'no' }, 0), 'string');
+
+    // Legacy item without subtasks or expanded passes
+    assertEqual(validateTodoItem(makeItem(), 0), null);
+
+    // Valid item with subtasks & expanded passes
+    assertEqual(
+        validateTodoItem(
+            makeItem({
+                expanded: true,
+                subtasks: [
+                    { id: 's1', title: 'One', done: false },
+                    { id: 's2', title: 'Two', done: true },
+                ],
+            }),
+            0
+        ),
+        null
+    );
+
+    // Malformed subtasks / duplicate ids / non-boolean expanded rejected
+    assertEqual(typeof validateTodoItem(makeItem({ subtasks: 'nope' }), 0), 'string');
+    assertEqual(
+        typeof validateTodoItem(
+            makeItem({
+                subtasks: [
+                    { id: 'dup', title: 'One', done: false },
+                    { id: 'dup', title: 'Two', done: true },
+                ],
+            }),
+            0
+        ),
+        'string'
+    );
+    assertEqual(typeof validateTodoItem(makeItem({ expanded: 'yes' }), 0), 'string');
+});
+
+test('addSubtask appends trimmed subtask, rejects empty, and moves Done parent back to In Progress', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'ip-high', status: 'in_progress', priority: 'high' }),
+            makeItem({ id: 'ip-low', status: 'in_progress', priority: 'low' }),
+            makeItem({
+                id: 'd1',
+                status: 'done',
+                priority: 'medium',
+                expanded: true,
+                subtasks: [{ id: 's1', title: 'Existing', done: true }],
+            }),
+        ],
+    };
+
+    const empty = addSubtask(store, 'd1', '   ');
+    assertEqual(empty.ok, false);
+    assertEqual(empty.error, 'Title cannot be empty');
+
+    const missing = addSubtask(store, 'missing', 'Sub');
+    assertEqual(missing.ok, false);
+    assertEqual(missing.error, 'Todo item not found');
+
+    const added = addSubtask(store, 'd1', '  Follow up  ', { idGenerator: () => 's2' });
+    assertEqual(added.ok, true);
+    assertEqual(added.statusChanged, true);
+    assertEqual(added.item.status, 'in_progress');
+    assertEqual(added.item.expanded, true);
+    assertDeepEqual(added.subtask, { id: 's2', title: 'Follow up', done: false });
+    assertDeepEqual(
+        added.store.items.filter(i => i.status === 'in_progress').map(i => i.id),
+        ['ip-high', 'd1', 'ip-low'],
+        'moved back to In Progress at top of medium priority tier'
+    );
+});
+
+test('toggleSubtaskDone handles partial completion, Auto-Done, and Done -> In Progress reverse sync', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'done-high', status: 'done', priority: 'high' }),
+            makeItem({ id: 'done-med', status: 'done', priority: 'medium' }),
+            makeItem({
+                id: 't1',
+                status: 'todo',
+                priority: 'medium',
+                expanded: true,
+                subtasks: [
+                    { id: 's1', title: 'Step 1', done: false },
+                    { id: 's2', title: 'Step 2', done: false },
+                ],
+            }),
+        ],
+    };
+
+    // 1 of 2 done -> status stays 'todo'
+    const first = toggleSubtaskDone(store, 't1', 's1');
+    assertEqual(first.ok, true);
+    assertEqual(first.statusChanged, false);
+    assertEqual(first.item.status, 'todo');
+    assertEqual(first.subtask.done, true);
+
+    // 2 of 2 done -> Auto-Done at top of medium tier in Done, preserving expanded
+    const second = toggleSubtaskDone(first.store, 't1', 's2');
+    assertEqual(second.ok, true);
+    assertEqual(second.statusChanged, true);
+    assertEqual(second.item.status, 'done');
+    assertEqual(second.item.expanded, true);
+    assertDeepEqual(
+        second.store.items.filter(i => i.status === 'done').map(i => i.id),
+        ['done-high', 't1', 'done-med']
+    );
+
+    // Uncheck one while parent is Done -> moves back to In Progress
+    const unchecked = toggleSubtaskDone(second.store, 't1', 's1');
+    assertEqual(unchecked.ok, true);
+    assertEqual(unchecked.statusChanged, true);
+    assertEqual(unchecked.item.status, 'in_progress');
+    assertEqual(unchecked.subtask.done, false);
+});
+
+test('updateSubtask trims title in place and preserves id, done, status, and expanded', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({
+                id: 't1',
+                status: 'in_progress',
+                expanded: true,
+                subtasks: [{ id: 's1', title: 'Old', done: true }],
+            }),
+        ],
+    };
+
+    const bad = updateSubtask(store, 't1', 's1', '   ');
+    assertEqual(bad.ok, false);
+    assertEqual(bad.error, 'Title cannot be empty');
+
+    const updated = updateSubtask(store, 't1', 's1', '  Updated title  ');
+    assertEqual(updated.ok, true);
+    assertDeepEqual(updated.subtask, { id: 's1', title: 'Updated title', done: true });
+    assertEqual(updated.item.status, 'in_progress');
+    assertEqual(updated.item.expanded, true);
+});
+
+test('deleteSubtask triggers Auto-Done when remaining >= 1 all done, and auto-collapses without Auto-Done at 0', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({
+                id: 't1',
+                status: 'todo',
+                expanded: true,
+                subtasks: [
+                    { id: 's1', title: 'Done one', done: true },
+                    { id: 's2', title: 'Incomplete', done: false },
+                ],
+            }),
+            makeItem({
+                id: 't2',
+                status: 'in_progress',
+                expanded: true,
+                subtasks: [{ id: 's3', title: 'Only one', done: false }],
+            }),
+        ],
+    };
+
+    // Deleting incomplete s2 leaves s1 (done: true) -> Auto-Done
+    const autoDone = deleteSubtask(store, 't1', 's2');
+    assertEqual(autoDone.ok, true);
+    assertEqual(autoDone.statusChanged, true);
+    assertEqual(autoDone.item.status, 'done');
+    assertEqual(autoDone.item.expanded, true);
+
+    // Deleting final subtask on t2 -> status unchanged, expanded reset to false
+    const cleared = deleteSubtask(autoDone.store, 't2', 's3');
+    assertEqual(cleared.ok, true);
+    assertEqual(cleared.statusChanged, false);
+    assertEqual(cleared.item.status, 'in_progress');
+    assertEqual(cleared.item.expanded, false);
+    assertDeepEqual(cleared.item.subtasks, []);
+});
+
+test('updateTodo supports changes.subtasks with Auto-Done, auto-collapse on 0, and preserves subtasks when omitted', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({
+                id: 't1',
+                status: 'todo',
+                expanded: true,
+                subtasks: [{ id: 's1', title: 'Keep', done: false }],
+            }),
+        ],
+    };
+
+    // Omitting subtasks preserves existing subtasks & expanded
+    const titleOnly = updateTodo(store, 't1', { title: 'Renamed' });
+    assertEqual(titleOnly.ok, true);
+    assertEqual(titleOnly.item.expanded, true);
+    assertDeepEqual(titleOnly.item.subtasks, [{ id: 's1', title: 'Keep', done: false }]);
+
+    // Providing all-done subtasks triggers Auto-Done
+    const allDone = updateTodo(
+        titleOnly.store,
+        't1',
+        {
+            subtasks: [
+                { id: 's1', title: 'Keep', done: true },
+                { title: 'New done', done: true },
+            ],
+        },
+        { idGenerator: () => 's-new' }
+    );
+    assertEqual(allDone.ok, true);
+    assertEqual(allDone.item.status, 'done');
+    assertDeepEqual(allDone.item.subtasks, [
+        { id: 's1', title: 'Keep', done: true },
+        { id: 's-new', title: 'New done', done: true },
+    ]);
+
+    // Adding an unchecked draft subtask on Done parent moves back to In Progress
+    const backToProg = updateTodo(
+        allDone.store,
+        't1',
+        {
+            subtasks: [
+                { id: 's1', title: 'Keep', done: true },
+                { title: 'Fresh task' },
+            ],
+        },
+        { idGenerator: () => 's-fresh' }
+    );
+    assertEqual(backToProg.ok, true);
+    assertEqual(backToProg.item.status, 'in_progress');
+
+    // Clearing subtasks resets expanded to false
+    const cleared = updateTodo(backToProg.store, 't1', { subtasks: [] });
+    assertEqual(cleared.ok, true);
+    assertEqual(cleared.item.expanded, false);
+    assertDeepEqual(cleared.item.subtasks, []);
+});
+
+test('toggleTodoExpanded and getSubtaskProgress work as pure helpers', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({
+                id: 't1',
+                subtasks: [
+                    { id: 's1', title: 'A', done: true },
+                    { id: 's2', title: 'B', done: false },
+                ],
+                expanded: false,
+            }),
+        ],
+    };
+
+    const toggled = toggleTodoExpanded(store, 't1');
+    assertEqual(toggled.ok, true);
+    assertEqual(toggled.item.expanded, true);
+
+    const explicit = toggleTodoExpanded(toggled.store, 't1', false);
+    assertEqual(explicit.ok, true);
+    assertEqual(explicit.item.expanded, false);
+
+    assertDeepEqual(getSubtaskProgress(store.items[0]), { completed: 1, total: 2 });
+    assertDeepEqual(getSubtaskProgress(makeItem()), { completed: 0, total: 0 });
+});
+
+test('direct parent status moves and restoreTodo preserve subtasks and expanded without mutating child done flags', () => {
+    const item = makeItem({
+        id: 't1',
+        status: 'todo',
+        expanded: true,
+        subtasks: [
+            { id: 's1', title: 'Sub 1', done: false },
+            { id: 's2', title: 'Sub 2', done: true },
+        ],
+    });
+    const store = { version: 1, items: [item] };
+
+    const moved = toggleTodoDone(store, 't1');
+    assertEqual(moved.ok, true);
+    assertEqual(moved.item.status, 'done');
+    assertEqual(moved.item.expanded, true);
+    assertDeepEqual(moved.item.subtasks, item.subtasks);
+
+    const deleted = deleteTodo(moved.store, 't1');
+    assertEqual(deleted.ok, true);
+
+    const restored = restoreTodo(deleted.store, deleted.deletedItem, deleted.groupIndex);
+    assertEqual(restored.ok, true);
+    assertEqual(restored.item.expanded, true);
+    assertDeepEqual(restored.item.subtasks, item.subtasks);
 });
