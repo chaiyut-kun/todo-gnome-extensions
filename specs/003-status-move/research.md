@@ -4,13 +4,14 @@
 
 ## 1. Drag-and-Drop Inside GNOME Shell 50 `PopupMenu`
 
-- **Decision**: Implement pointer-threshold drag-and-drop using `button-press-event` on the card body paired with a temporary `global.stage` `captured-event` listener during press/drag, plus a floating ghost actor on `Main.uiGroup` and `get_transformed_extents()` hit-testing against `StatusGroup` and card actors.
+- **Decision**: Implement pointer-threshold drag-and-drop in `DragController` (`extension/ui/dragController.js`) using `button-press-event` on the card body paired with event delegation from `TodoIndicator._onMenuCapturedEvent` (connected to `this.menu.actor` at constructor time) into `DragController.handleCapturedEvent(event)`, plus a floating ghost actor on `Main.uiGroup` and transformed-bounds hit-testing against `StatusGroup` and card actors.
 - **Rationale**:
-  - `Todo Popover` is a `PanelMenu.Button` `PopupMenu`, which runs under `PopupMenuManager` pointer/focus grabs on GNOME Shell Wayland.
+  - `Todo Popover` is a `PanelMenu.Button` `PopupMenu`, which runs under `PopupMenuManager`'s `Clutter.Grab` on `this.menu.actor` in GNOME Shell 50 (Clutter 18). Events while the menu is open are delivered directly to `this.menu.actor`, bypassing `global.stage`'s `'captured-event'` handler.
   - Using `button-press-event` + a `6px` movement threshold (`DRAG_THRESHOLD`) cleanly separates a normal click (which opens inline edit from Slice 002) from a drag gesture, without needing a separate drag handle icon.
-  - A temporary `captured-event` handler on `global.stage` (disconnected immediately on release, `Escape`, menu close, or `_onDestroy()`) guarantees we catch pointer motion, button release even outside the popover, and `Escape` cancellation reliably without leaking signals.
-  - Hit-testing via actor transformed bounds (`get_transformed_position()` / `get_transformed_size()` or `get_transformed_extents()`) works smoothly inside `St.ScrollView` without needing `DND.makeDraggable` (which is designed for overview/workspace desktop drags and can conflict with `PopupMenu` grabs).
+  - Delegating from `TodoIndicator._onMenuCapturedEvent` (connected at constructor time, before `PopupMenuManager` grabs) guarantees `DragController.handleCapturedEvent(event)` runs **before** `PopupMenuManager`'s grab handler — so pressing `Escape` during a drag cancels only the drag without closing `Todo Popover`, and there is no dynamic signal connect/disconnect churn on `global.stage` or `this.menu.actor`.
+  - Hit-testing via actor transformed bounds (`get_transformed_position()` / `get_transformed_size()`) works smoothly inside `St.ScrollView` without needing `DND.makeDraggable` (which is designed for overview/workspace desktop drags and can conflict with `PopupMenu` grabs).
 - **Alternatives considered**:
+  - `global.stage.connect('captured-event', ...)`: Does not receive `MOTION`/`BUTTON_RELEASE`/`KEY_PRESS` while `PopupMenuManager` holds `Clutter.Grab` on GNOME Shell 50 (now mechanically blocked by `scripts/check.sh`).
   - `resource:///org/gnome/shell/ui/dnd.js` (`DND.makeDraggable`): Heavyweight for intra-popover list reordering and assumes `Main.layoutManager` / actor reparenting semantics that conflict with `PopupMenu` focus grabs.
   - `Clutter.DragAction`: Harder to coordinate custom `6px` click-vs-drag threshold with `St.Button` `clicked` and custom insertion-line hit-testing inside `St.ScrollView`.
 

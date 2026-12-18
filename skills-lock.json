@@ -8,9 +8,16 @@
       "sourceType": "github"
     },
     "caveman": {
-      "commit": "41d4d9afb04a62a4ced3285326998b44895493b1",
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
       "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
       "skillPath": "skills/caveman/SKILL.md",
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github"
+    },
+    "caveman-learn": {
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "computedHash": "77e417b4715bd0763897b70ea529d4363845cff02a222a44aa2a3b5ed19d08bb",
+      "skillPath": "skills/caveman-learn/SKILL.md",
       "source": "JuliusBrussee/caveman",
       "sourceType": "github"
     },
@@ -148,7 +155,7 @@
       "sourceType": "github"
     },
     "to-questionnaire": {
-      "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
       "computedHash": "0bcb2b31a45a3d176daa07c16d6532ee7819b802de081090c3fa856702767b13",
       "skillPath": "skills/productivity/to-questionnaire/SKILL.md",
       "source": "mattpocock/skills",
@@ -175,8 +182,15 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "ultracave": {
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "computedHash": "b9814ef35fbc9f4359f682c7f2e4944b30428f8c8d79463efa070f99fffaa453",
+      "skillPath": "skills/ultracave/SKILL.md",
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github"
+    },
     "wait-what": {
-      "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
       "computedHash": "70c9bf9f5a84b6849760f9492f569d5aa12307a0310323fde5f583144730c26c",
       "skillPath": "skills/productivity/wait-what/SKILL.md",
       "source": "mattpocock/skills",
