@@ -4,5 +4,6 @@
   "description": "Minimal panel indicator To-Do list with local JSON storage.",
   "shell-version": ["50"],
   "version": 1,
+  "url": "https://github.com/chaiyut-kun/todo-gnome-extensions",
   "settings-schema": "org.gnome.shell.extensions.simple-todo"
 }

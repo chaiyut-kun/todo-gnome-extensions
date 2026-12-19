@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Extension Bundle
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install GJS, GLib schema compiler, and zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gjs libglib2.0-bin zip
+
+      - name: Run quality gate and core unit tests
+        run: ./scripts/check.sh
+
+      - name: Build extension bundle
+        run: |
+          mkdir -p dist
+          (cd extension && zip -qr ../dist/simple-todo@chaiyut-kun.shell-extension.zip \
+            metadata.json \
+            extension.js \
+            stylesheet.css \
+            core \
+            ui \
+            schemas/org.gnome.shell.extensions.simple-todo.gschema.xml)
+          (cd dist && sha256sum simple-todo@chaiyut-kun.shell-extension.zip > SHA256SUMS.txt)
+          unzip -l dist/simple-todo@chaiyut-kun.shell-extension.zip
+          cat dist/SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/simple-todo@chaiyut-kun.shell-extension.zip
+            dist/SHA256SUMS.txt
