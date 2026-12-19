@@ -2,7 +2,7 @@ UUID := simple-todo@chaiyut-kun
 DIST_DIR := dist
 BUNDLE := $(DIST_DIR)/$(UUID).shell-extension.zip
 
-.PHONY: testall check schemas hooks link kit enable proof proof-all package install uninstall clean
+.PHONY: testall check schemas hooks link kit enable proof proof-all demos package install uninstall clean
 
 testall:
 	@gjs -m tests/runner.js
@@ -52,3 +52,6 @@ proof:
 
 proof-all:
 	@python3 scripts/ui-proof/runner.py --all --mode "$(or $(MODE),proof)" $(if $(OUT_DIR),--out-dir "$(OUT_DIR)",)
+
+demos:
+	@python3 scripts/demos/record_demos.py

@@ -3,9 +3,9 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** Open-source release readiness (เอกสารสาธารณะ, License, Packaging/Install, GitHub Actions CI & Release) ✅
+- **Slice:** Open-source release (`v1.0.0` pushed) + Feature Demo GIFs/PNG (`docs/asset/`) ✅
 - **Branch:** main
-- **Step:** เตรียมไฟล์ Open-Source ครบชุดและผ่าน `make check` + `make package` แล้ว (รอ commit/push และ tag `v1.0.0` เมื่อพร้อมปล่อย release)
+- **Step:** อัด Demo ทั้ง 5 คลิป + `overview.png` ลง `docs/asset/` และฝังลง `README.md` + `docs/USER_GUIDE.md` เรียบร้อย (ผ่าน `make check` และ `make package` แล้ว รอ commit/push)
 - **Task:** —
 - **Blocked / รอ decision:** —
 
@@ -43,3 +43,4 @@
 
 - 2026-12-18 — ปิดงาน Slice 004 (`004-subtasks`): PR #3 merged (`3fe7d94`) บน `main`, `make check` 5/5 (70/70 PASS), อัปเดต `GLOSSARY.md` (`Subtask`), และ archive log ไป `docs/changelog.md`
 - 2026-12-19 — เตรียมโปรเจกต์เข้าสู่ Open-Source (`GPL-3.0-or-later`): สร้างชุดเอกสารภาษาอังกฤษ (`README.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`, `CHANGELOG.md`), เพิ่ม `make package`/`install`/`uninstall` + `scripts/install.sh`, อัปเดต `metadata.json` (`url`), และเพิ่ม `.github/` Issue/PR templates + CI/Release workflows (`make check` 70/70 PASS, `make package` verified)
+- 2026-12-19 — เพิ่มสคริปต์อัด demo (`scripts/demos/` + `make demos`), สร้าง All-in-One Tour + 4 feature GIFs + `overview.png` ลง `docs/asset/` (~1.88 MB รวม), และฝังลง `README.md` + `docs/USER_GUIDE.md` (`make check` 70/70 PASS)

@@ -25,6 +25,8 @@ Empty StatusGroups are automatically hidden to keep the list compact.
 
 At the top of the popover, the **Overview Bar** displays live counts for `TO DO`, `IN PROGRESS`, and `DONE`. Clicking any non-empty counter smoothly scrolls the list directly to that StatusGroup.
 
+![Simple To-Do Popover Overview](asset/overview.png)
+
 ---
 
 ## Creating Tasks
@@ -50,6 +52,8 @@ New tasks are created in `To Do` at the top of the group.
 
 > **Layered `Esc` behavior:** Pressing `Esc` cancels only the innermost active input first (subtask input → inline task edit → new-task composer → close popover).
 
+![Create, Inline Edit and Undo Demo](asset/demo-create-edit-undo.gif)
+
 ---
 
 ## Changing Status and Reordering
@@ -72,11 +76,15 @@ Simple To-Do offers several ways to move tasks depending on whether you prefer t
 - **`Alt + Right-Click`** on a task:
   - Copies the task's title to the system clipboard with brief visual confirmation.
 
+![Overview Jump and Quick Right-Click Shortcuts Demo](asset/demo-shortcuts.gif)
+
 ### 4. Drag and Drop
 - Press and drag any task row (left mouse button; activates after moving 6px) to:
   - **Reorder** tasks within the same StatusGroup.
   - **Move** a task directly into another StatusGroup at the exact drop position shown by the drop indicator.
 - Dragging automatically dismisses any open inline editor first.
+
+![Status Moves and Drag-and-Drop Demo](asset/demo-status-drag.gif)
 
 ---
 
@@ -90,6 +98,8 @@ Each task supports a single-level checklist of **Subtasks**.
   - When **all** subtasks of a task become checked (and at least one subtask exists), the parent task automatically moves to **Done**.
   - When a subtask on a **Done** parent task is unchecked — or a new unchecked subtask is added to a **Done** parent task — the parent task automatically moves back to **In Progress**.
   - Deleting the last remaining subtask automatically collapses the subtask section.
+
+![Subtasks and Auto-Done Demo](asset/demo-subtasks.gif)
 
 ---
 

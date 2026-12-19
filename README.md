@@ -6,6 +6,10 @@
 
 A fast, minimal GNOME Shell top-bar To-Do extension written in pure GJS ESM with zero external dependencies and human-readable local JSON storage.
 
+<p align="center">
+  <img src="docs/asset/demo-tour.gif" alt="Simple To-Do All-in-One Tour Demo" width="480" />
+</p>
+
 ---
 
 ## Features
@@ -18,6 +22,48 @@ A fast, minimal GNOME Shell top-bar To-Do extension written in pure GJS ESM with
 - **Instant Undo** — Delete tasks safely with an in-session LIFO undo stack (`Ctrl+Z` or Undo bar).
 - **Safe Local Storage** — Saved atomically to `~/.local/share/simple-todo/todos.json` (versioned schema) with non-destructive backup on corruption.
 - **Lightweight by Design** — Pure GJS ESM, zero third-party dependencies, no background polling loops, built for low-spec Linux machines.
+
+### Feature Demos
+
+<details>
+<summary><strong>Overview Screenshot</strong> — Clean popover layout with StatusGroups, Priorities &amp; Subtask badge</summary>
+<br />
+<p align="center">
+  <img src="docs/asset/overview.png" alt="Simple To-Do Popover Overview" width="480" />
+</p>
+</details>
+
+<details>
+<summary><strong>Create, Inline Edit &amp; Undo</strong> — Press <code>n</code>, edit title &amp; priority inline, delete &amp; restore with <code>Ctrl+Z</code></summary>
+<br />
+<p align="center">
+  <img src="docs/asset/demo-create-edit-undo.gif" alt="Create, Inline Edit and Undo Demo" width="480" />
+</p>
+</details>
+
+<details>
+<summary><strong>Status Moves &amp; Drag-and-Drop</strong> — Checkbox Done toggle, hover step Up/Down, and drag reordering</summary>
+<br />
+<p align="center">
+  <img src="docs/asset/demo-status-drag.gif" alt="Status Moves and Drag-and-Drop Demo" width="480" />
+</p>
+</details>
+
+<details>
+<summary><strong>Subtasks &amp; Auto-Done</strong> — Expandable checklist, inline add, and automatic parent status sync</summary>
+<br />
+<p align="center">
+  <img src="docs/asset/demo-subtasks.gif" alt="Subtasks and Auto-Done Demo" width="480" />
+</p>
+</details>
+
+<details>
+<summary><strong>Overview Jump &amp; Quick Right-Click Actions</strong> — Smooth-scroll counters, <code>Shift+Right-Click</code>, and <code>Alt+Right-Click</code> copy</summary>
+<br />
+<p align="center">
+  <img src="docs/asset/demo-shortcuts.gif" alt="Overview Jump and Right-Click Shortcuts Demo" width="480" />
+</p>
+</details>
 
 ---
 
