@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** `006-move-to-collection` — Move TodoItem to Another Collection
 - **Branch:** `006-move-to-collection` (branched from `005-folder-collections`)
-- **Step:** Gate 2 Approved — Implementing Task 1 (`prepareMoveToStore`)
-- **Task:** Task 1 `[AI · opencode]`
+- **Step:** Ready for Gate 3 (code-review + PR)
+- **Task:** —
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -24,7 +24,7 @@
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
+| 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ |
 | 007-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
@@ -57,3 +57,4 @@
 - 2026-12-22 — `/grill-me` (Q1–Q10) + `/speckit-specify` Slice `006-move-to-collection`: สร้าง [spec.md](specs/006-move-to-collection/spec.md) และ [requirements.md](specs/006-move-to-collection/checklists/requirements.md) (10 FRs, 4 SCs, 0 `[NEEDS CLARIFICATION]`) — พร้อม Gate 1 หรือ `/speckit-checklist`
 - 2026-12-22 — Gate 1 Approved + `/speckit-plan` Slice `006-move-to-collection`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/move-to-collection-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
 - 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `006-move-to-collection`: แตกงาน 5 Tasks ลง [impl-plan.md](specs/006-move-to-collection/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–5 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 10/10 FRs (0 Critical issues) — รอ Gate 2
+- 2026-12-22 — Gate 2 Approved + Implement Tasks 1–5 (`f5fe1cb`, `b0e7311`, `8706551`, `89cf767`): `opencode` คืน `Error: API key expired.` จึงดึง Task 1–2 กลับมาทำใน Antigravity (TDD `prepareMoveToStore` + `moveTodoBetweenCollections`), เพิ่ม `MoveTargetPicker` + `TodoIndicator` integration, `make check` 95/95 PASS, และ `make proof SCENARIO=006_move_to_collection` PASS (5 keyframes + `proof.mp4`) — พร้อม Gate 3
