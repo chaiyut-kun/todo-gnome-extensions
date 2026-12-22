@@ -757,3 +757,179 @@
 .todo-draft-subtask-entry-row {
     spacing: 6px;
 }
+
+/* Header Collections Button & Picker */
+.todo-header-collection-btn {
+    padding: 4px 10px;
+    border-radius: 7px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #e4e2dc;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.todo-header-collection-btn:hover {
+    background-color: rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+}
+
+.todo-header-collection-btn-active {
+    background-color: rgba(98, 160, 234, 0.18);
+    border-color: rgba(98, 160, 234, 0.45);
+    color: #99c1f1;
+}
+
+.todo-header-collection-btn-content {
+    spacing: 6px;
+}
+
+.todo-picker {
+    padding-bottom: 6px;
+}
+
+.todo-picker-toolbar {
+    padding: 8px 14px;
+    spacing: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.todo-picker-mode-group {
+    spacing: 4px;
+    padding: 2px;
+    border-radius: 7px;
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.todo-picker-mode-btn {
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #9a9892;
+    background-color: transparent;
+}
+
+.todo-picker-mode-btn:hover {
+    color: #f2f1ee;
+}
+
+.todo-picker-mode-btn-active {
+    background-color: rgba(98, 160, 234, 0.24);
+    color: #ffffff;
+}
+
+.todo-picker-manage-btn {
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #99c1f1;
+    background-color: rgba(98, 160, 234, 0.15);
+}
+
+.todo-picker-manage-btn:hover {
+    background-color: rgba(98, 160, 234, 0.28);
+    color: #ffffff;
+}
+
+.todo-picker-scroll {
+    max-height: 360px;
+    padding: 8px 12px;
+}
+
+.todo-picker-cards {
+    spacing: 8px;
+}
+
+.todo-picker-board-row {
+    spacing: 8px;
+}
+
+.todo-collection-card {
+    padding: 10px 12px;
+    border-radius: 9px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.todo-collection-card:hover {
+    background-color: rgba(255, 255, 255, 0.075);
+    border-color: rgba(255, 255, 255, 0.14);
+}
+
+.todo-collection-card-active {
+    background-color: rgba(98, 160, 234, 0.12);
+    border-color: rgba(98, 160, 234, 0.5);
+}
+
+.todo-collection-card-missing {
+    border-color: rgba(246, 97, 81, 0.45);
+}
+
+.todo-collection-card-content {
+    spacing: 4px;
+}
+
+.todo-collection-card-top {
+    spacing: 6px;
+}
+
+.todo-collection-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: #f2f1ee;
+}
+
+.todo-collection-path {
+    font-size: 12.5px;
+    color: #8e8c86;
+}
+
+.todo-collection-badge {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    background-color: rgba(255, 255, 255, 0.09);
+    color: #c8c6c0;
+}
+
+.todo-collection-badge-missing {
+    background-color: rgba(246, 97, 81, 0.2);
+    color: #f66151;
+}
+
+.todo-collection-active-icon {
+    color: #62a0ea;
+}
+
+.todo-collection-counts {
+    spacing: 8px;
+    padding-top: 2px;
+}
+
+.todo-collection-count {
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.todo-collection-count-todo {
+    color: #62a0ea;
+}
+
+.todo-collection-count-in-progress {
+    color: #f5c211;
+}
+
+.todo-collection-count-done {
+    color: #57e389;
+}
+
+.todo-collection-missing-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f66151;
+}
