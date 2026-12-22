@@ -689,3 +689,51 @@ export function getSubtaskProgress(item) {
     }
     return { completed, total: subtasks.length };
 }
+
+/**
+ * Pure function: prepare a cross-collection move of one TodoItem from sourceStore to destStore.
+ * Preserves all item fields and subtasks, regenerating id only if it collides in destStore.
+ * @param {TodoStore} sourceStore
+ * @param {TodoStore} destStore
+ * @param {string} itemId
+ * @param {{ idGenerator?: () => string }} [deps]
+ * @returns {{ ok: true, sourceStore: TodoStore, destStore: TodoStore, movedItem: TodoItem, idRegenerated: boolean } | { ok: false, error: string }}
+ */
+export function prepareMoveToStore(sourceStore, destStore, itemId, deps = {}) {
+    const sourceItems = Array.isArray(sourceStore?.items) ? sourceStore.items : [];
+    const index = sourceItems.findIndex(item => item.id === itemId);
+    if (index === -1)
+        return { ok: false, error: NOT_FOUND_ERROR };
+
+    const original = sourceItems[index];
+    const cloned = {
+        ...original,
+        ...(Array.isArray(original.subtasks)
+            ? { subtasks: original.subtasks.map(sub => ({ ...sub })) }
+            : {}),
+    };
+
+    const destItems = Array.isArray(destStore?.items) ? destStore.items : [];
+    const existingIds = new Set(destItems.map(entry => entry.id));
+    const idGenerator = deps.idGenerator ?? (() => GLib.uuid_string_random());
+    let idRegenerated = false;
+
+    if (existingIds.has(cloned.id)) {
+        let candidate = idGenerator();
+        while (existingIds.has(candidate))
+            candidate = idGenerator();
+        cloned.id = candidate;
+        idRegenerated = true;
+    }
+
+    const nextSourceItems = sourceItems.slice();
+    nextSourceItems.splice(index, 1);
+
+    return {
+        ok: true,
+        sourceStore: { ...(sourceStore ?? createEmptyStore()), items: nextSourceItems },
+        destStore: { ...(destStore ?? createEmptyStore()), items: [...destItems, cloned] },
+        movedItem: cloned,
+        idRegenerated,
+    };
+}

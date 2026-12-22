@@ -25,6 +25,7 @@ import {
     deleteSubtask,
     toggleTodoExpanded,
     getSubtaskProgress,
+    prepareMoveToStore,
 } from '../extension/core/todoModel.js';
 
 const FIXED_DEPS = {
@@ -1092,4 +1093,64 @@ test('direct parent status moves and restoreTodo preserve subtasks and expanded 
     assertEqual(restored.ok, true);
     assertEqual(restored.item.expanded, true);
     assertDeepEqual(restored.item.subtasks, item.subtasks);
+});
+
+test('prepareMoveToStore transfers item with subtasks intact and appends to destination without mutating inputs', () => {
+    const item = makeItem({
+        id: 't1',
+        title: 'Ship release',
+        status: 'in_progress',
+        priority: 'high',
+        expanded: true,
+        subtasks: [{ id: 's1', title: 'Tag v1', done: true }],
+    });
+    const sourceStore = { version: 1, items: [item, makeItem({ id: 't2', title: 'Keep me' })] };
+    const destStore = { version: 1, items: [makeItem({ id: 'd1', status: 'in_progress', title: 'Existing' })] };
+
+    const result = prepareMoveToStore(sourceStore, destStore, 't1');
+    assertEqual(result.ok, true);
+    assertEqual(result.idRegenerated, false);
+    assertEqual(result.sourceStore.items.length, 1);
+    assertEqual(result.sourceStore.items[0].id, 't2');
+    assertEqual(result.destStore.items.length, 2);
+    assertEqual(result.destStore.items[1].id, 't1');
+    assertEqual(result.destStore.items[1].status, 'in_progress');
+    assertEqual(result.destStore.items[1].priority, 'high');
+    assertEqual(result.destStore.items[1].expanded, true);
+    assertDeepEqual(result.destStore.items[1].subtasks, [{ id: 's1', title: 'Tag v1', done: true }]);
+    // Inputs remain untouched
+    assertEqual(sourceStore.items.length, 2);
+    assertEqual(destStore.items.length, 1);
+});
+
+test('prepareMoveToStore regenerates id on destination collision while preserving subtasks', () => {
+    const item = makeItem({
+        id: 'dup-id',
+        title: 'Moved item',
+        subtasks: [{ id: 's1', title: 'Sub', done: false }],
+    });
+    const sourceStore = { version: 1, items: [item] };
+    const destStore = { version: 1, items: [makeItem({ id: 'dup-id', title: 'Already there' })] };
+
+    let seq = 0;
+    const candidates = ['dup-id', 'fresh-id'];
+    const result = prepareMoveToStore(sourceStore, destStore, 'dup-id', {
+        idGenerator: () => candidates[seq++],
+    });
+
+    assertEqual(result.ok, true);
+    assertEqual(result.idRegenerated, true);
+    assertEqual(result.movedItem.id, 'fresh-id');
+    assertEqual(result.destStore.items.length, 2);
+    assertEqual(result.destStore.items[1].id, 'fresh-id');
+    assertDeepEqual(result.destStore.items[1].subtasks, [{ id: 's1', title: 'Sub', done: false }]);
+});
+
+test('prepareMoveToStore returns error when itemId is not found in sourceStore', () => {
+    const sourceStore = { version: 1, items: [makeItem({ id: 't1' })] };
+    const destStore = createEmptyStore();
+
+    const result = prepareMoveToStore(sourceStore, destStore, 'missing-id');
+    assertEqual(result.ok, false);
+    assertEqual(result.error, 'Todo item not found');
 });
