@@ -6,7 +6,7 @@ import {
     setActiveCollection,
     setPickerViewMode,
 } from '../extension/core/collectionsModel.js';
-import { saveStoreAtomic } from '../extension/core/storage.js';
+import { saveStoreAtomic, loadStore } from '../extension/core/storage.js';
 import {
     getDefaultCollectionDir,
     getDefaultRegistryPath,
@@ -17,6 +17,7 @@ import {
     saveRegistryAtomic,
     isCollectionFolderAccessible,
     loadCollectionSummary,
+    moveTodoBetweenCollections,
 } from '../extension/core/collectionsStorage.js';
 
 function removeDirRecursive(dirPath) {
@@ -328,5 +329,182 @@ test('isCollectionFolderAccessible and loadCollectionSummary handle missing fold
         assertEqual(existingSummary.storeResult.ok, true);
         assertEqual(existingSummary.storeResult.status, 'loaded');
         assertDeepEqual(existingSummary.counts, { todo: 1, in_progress: 1, done: 1, total: 3 });
+    });
+});
+
+test('moveTodoBetweenCollections reloads destination, persists destination-first, and handles empty/collision', () => {
+    withTempDir(dir => {
+        const srcDir = GLib.build_filenamev([dir, 'src']);
+        const destDir = GLib.build_filenamev([dir, 'dest']);
+        const emptyDestDir = GLib.build_filenamev([dir, 'empty-dest']);
+        GLib.mkdir_with_parents(srcDir, 0o700);
+        GLib.mkdir_with_parents(destDir, 0o700);
+        GLib.mkdir_with_parents(emptyDestDir, 0o700);
+
+        const srcCol = { id: 'src', name: 'Source', folderPath: srcDir, isDefault: false };
+        const destCol = { id: 'dest', name: 'Dest', folderPath: destDir, isDefault: false };
+        const emptyDestCol = { id: 'empty', name: 'Empty', folderPath: emptyDestDir, isDefault: false };
+
+        const item1 = {
+            id: 't1',
+            title: 'Move me',
+            status: 'todo',
+            priority: 'high',
+            createdAt: '2026-12-22T00:00:00.000Z',
+            subtasks: [{ id: 's1', title: 'Sub', done: false }],
+            expanded: true,
+        };
+        const item2 = {
+            id: 't2',
+            title: 'Stay here',
+            status: 'todo',
+            priority: 'medium',
+            createdAt: '2026-12-22T00:00:01.000Z',
+        };
+        const sourceStore = { version: 1, items: [item1, item2] };
+        saveStoreAtomic(getCollectionStorePath(srcCol), sourceStore);
+
+        // External edit already in dest with colliding id 't1'
+        const destStore = {
+            version: 1,
+            items: [{
+                id: 't1',
+                title: 'External task',
+                status: 'todo',
+                priority: 'low',
+                createdAt: '2026-12-22T00:00:02.000Z',
+            }],
+        };
+        saveStoreAtomic(getCollectionStorePath(destCol), destStore);
+
+        const res1 = moveTodoBetweenCollections({
+            sourceCollection: srcCol,
+            destCollection: destCol,
+            sourceStore,
+            itemId: 't1',
+            idGenerator: () => 't1-new',
+        });
+        assertEqual(res1.ok, true);
+        assertEqual(res1.idRegenerated, true);
+        assertEqual(res1.movedItem.id, 't1-new');
+
+        const reloadedSrc = loadStore(getCollectionStorePath(srcCol));
+        const reloadedDest = loadStore(getCollectionStorePath(destCol));
+        assertEqual(reloadedSrc.store.items.length, 1);
+        assertEqual(reloadedSrc.store.items[0].id, 't2');
+        assertEqual(reloadedDest.store.items.length, 2);
+        assertEqual(reloadedDest.store.items[0].title, 'External task');
+        assertEqual(reloadedDest.store.items[1].id, 't1-new');
+        assertDeepEqual(reloadedDest.store.items[1].subtasks, [{ id: 's1', title: 'Sub', done: false }]);
+
+        // Empty destination folder without todos.json yet
+        const res2 = moveTodoBetweenCollections({
+            sourceCollection: srcCol,
+            destCollection: emptyDestCol,
+            sourceStore: res1.sourceStore,
+            itemId: 't2',
+        });
+        assertEqual(res2.ok, true);
+        assertEqual(GLib.file_test(getCollectionStorePath(emptyDestCol), GLib.FileTest.EXISTS), true);
+        const reloadedEmpty = loadStore(getCollectionStorePath(emptyDestCol));
+        assertEqual(reloadedEmpty.store.items.length, 1);
+        assertEqual(reloadedEmpty.store.items[0].id, 't2');
+    });
+});
+
+test('moveTodoBetweenCollections aborts safely on same collection, missing folder, or corrupt destination', () => {
+    withTempDir(dir => {
+        const srcDir = GLib.build_filenamev([dir, 'src']);
+        const missingDir = GLib.build_filenamev([dir, 'missing']);
+        const corruptDir = GLib.build_filenamev([dir, 'corrupt']);
+        GLib.mkdir_with_parents(srcDir, 0o700);
+        GLib.mkdir_with_parents(corruptDir, 0o700);
+
+        const srcCol = { id: 'src', name: 'Source', folderPath: srcDir, isDefault: false };
+        const missingCol = { id: 'missing', name: 'Missing', folderPath: missingDir, isDefault: false };
+        const corruptCol = { id: 'corrupt', name: 'Corrupt', folderPath: corruptDir, isDefault: false };
+
+        const sourceStore = {
+            version: 1,
+            items: [{
+                id: 't1',
+                title: 'Keep safe',
+                status: 'todo',
+                priority: 'medium',
+                createdAt: '2026-12-22T00:00:00.000Z',
+            }],
+        };
+        saveStoreAtomic(getCollectionStorePath(srcCol), sourceStore);
+        GLib.file_set_contents(getCollectionStorePath(corruptCol), '{bad json');
+
+        const sameRes = moveTodoBetweenCollections({
+            sourceCollection: srcCol,
+            destCollection: srcCol,
+            sourceStore,
+            itemId: 't1',
+        });
+        assertEqual(sameRes.ok, false);
+
+        const missingRes = moveTodoBetweenCollections({
+            sourceCollection: srcCol,
+            destCollection: missingCol,
+            sourceStore,
+            itemId: 't1',
+        });
+        assertEqual(missingRes.ok, false);
+        assertEqual(GLib.file_test(missingDir, GLib.FileTest.EXISTS), false);
+
+        const corruptRes = moveTodoBetweenCollections({
+            sourceCollection: srcCol,
+            destCollection: corruptCol,
+            sourceStore,
+            itemId: 't1',
+        });
+        assertEqual(corruptRes.ok, false);
+        const [, corruptBytes] = GLib.file_get_contents(getCollectionStorePath(corruptCol));
+        assertEqual(new TextDecoder().decode(corruptBytes), '{bad json');
+        assertEqual(loadStore(getCollectionStorePath(srcCol)).store.items.length, 1);
+    });
+});
+
+test('moveTodoBetweenCollections rolls back destination if source write fails', () => {
+    withTempDir(dir => {
+        const srcDir = GLib.build_filenamev([dir, 'src']);
+        const destDir = GLib.build_filenamev([dir, 'dest']);
+        GLib.mkdir_with_parents(srcDir, 0o700);
+        GLib.mkdir_with_parents(destDir, 0o700);
+
+        const srcCol = { id: 'src', name: 'Source', folderPath: srcDir, isDefault: false };
+        const destCol = { id: 'dest', name: 'Dest', folderPath: destDir, isDefault: false };
+
+        const sourceStore = {
+            version: 1,
+            items: [{
+                id: 't1',
+                title: 'Task',
+                status: 'todo',
+                priority: 'medium',
+                createdAt: '2026-12-22T00:00:00.000Z',
+            }],
+        };
+        const destStore = { version: 1, items: [] };
+        saveStoreAtomic(getCollectionStorePath(srcCol), sourceStore);
+        saveStoreAtomic(getCollectionStorePath(destCol), destStore);
+
+        // Make source directory read-only so saveStoreAtomic(sourcePath) fails
+        Gio.File.new_for_path(srcDir).set_attribute_uint32('unix::mode', 0o500, Gio.FileQueryInfoFlags.NONE, null);
+        try {
+            const res = moveTodoBetweenCollections({
+                sourceCollection: srcCol,
+                destCollection: destCol,
+                sourceStore,
+                itemId: 't1',
+            });
+            assertEqual(res.ok, false);
+            assertEqual(res.rolledBack, true);
+            assertEqual(loadStore(getCollectionStorePath(destCol)).store.items.length, 0);
+        } finally {
+            Gio.File.new_for_path(srcDir).set_attribute_uint32('unix::mode', 0o700, Gio.FileQueryInfoFlags.NONE, null);
+        }
     });
 });
