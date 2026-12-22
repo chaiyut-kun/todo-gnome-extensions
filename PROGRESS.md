@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** Open-source release (`v1.0.0` pushed) + Feature Demo GIFs/PNG (`docs/asset/`) ✅
-- **Branch:** main
-- **Step:** อัด Demo ทั้ง 5 คลิป + `overview.png` ลง `docs/asset/` และฝังลง `README.md` + `docs/USER_GUIDE.md` เรียบร้อย (ผ่าน `make check` และ `make package` แล้ว รอ commit/push)
-- **Task:** —
+- **Slice:** `005-folder-collections` — Folder-Backed Collections
+- **Branch:** `005-folder-collections`
+- **Step:** Gate 2 Approved — กำลัง implement (Task 1–2 via `opencode`, Task 3–6 via Antigravity)
+- **Task:** Task 1 (`collectionsModel.js`) & Task 2 (`collectionsStorage.js`)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -23,7 +23,8 @@
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 005-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
+| 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
+| 006-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
 ระดับ: 0 ยังไม่รู้จัก · 1 เคยได้ยิน · 2 ทำได้เมื่อมีคน guide · 3 ทำเองได้ · 4 อธิบายให้คนอื่นได้
@@ -44,3 +45,8 @@
 - 2026-12-18 — ปิดงาน Slice 004 (`004-subtasks`): PR #3 merged (`3fe7d94`) บน `main`, `make check` 5/5 (70/70 PASS), อัปเดต `GLOSSARY.md` (`Subtask`), และ archive log ไป `docs/changelog.md`
 - 2026-12-19 — เตรียมโปรเจกต์เข้าสู่ Open-Source (`GPL-3.0-or-later`): สร้างชุดเอกสารภาษาอังกฤษ (`README.md`, `docs/INSTALLATION.md`, `docs/USER_GUIDE.md`, `docs/ARCHITECTURE.md`, `CONTRIBUTING.md`, `CHANGELOG.md`), เพิ่ม `make package`/`install`/`uninstall` + `scripts/install.sh`, อัปเดต `metadata.json` (`url`), และเพิ่ม `.github/` Issue/PR templates + CI/Release workflows (`make check` 70/70 PASS, `make package` verified)
 - 2026-12-19 — เพิ่มสคริปต์อัด demo (`scripts/demos/` + `make demos`), สร้าง All-in-One Tour + 4 feature GIFs + `overview.png` ลง `docs/asset/` (~1.88 MB รวม), และฝังลง `README.md` + `docs/USER_GUIDE.md` (`make check` 70/70 PASS)
+- 2026-12-22 — เริ่ม Slice `005-folder-collections`: จบ brainstorming + grilling (Q1–Q11) + UI prototype (`PROTOTYPE-collections.html`, เลือก Variant B: List / Board Picker), เขียน design doc (`docs/superpowers/specs/2026-12-22-folder-collections-design.md`) และ `/speckit-specify` (`specs/005-folder-collections/spec.md`) บน branch `005-folder-collections`
+- 2026-12-22 — `/speckit-clarify` Slice `005-folder-collections`: ปิด 3 ประเด็น (เปิด popover ลง task list เสมอ, อนุญาตชื่อซ้ำต่างโฟลเดอร์, `Esc`/คลิก collection เดิมกลับ task list) ลง `specs/005-folder-collections/spec.md`
+- 2026-12-22 — `/speckit-checklist` Slice `005-folder-collections`: สร้าง [spec-review.md](specs/005-folder-collections/checklists/spec-review.md) (13 items) สำหรับตรวจก่อน Gate 1
+- 2026-12-22 — Gate 1 Approved + `/speckit-plan` Slice `005-folder-collections`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/collections-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
+- 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `005-folder-collections`: แตกงาน 6 Tasks ลง [impl-plan.md](specs/005-folder-collections/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–6 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 14/14 FRs (0 Critical issues) — รอ Gate 2
