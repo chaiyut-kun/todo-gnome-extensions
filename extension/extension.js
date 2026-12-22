@@ -4,14 +4,30 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import { getDefaultStorePath, loadStore } from './core/storage.js';
+import { getActiveCollection } from './core/collectionsModel.js';
+import {
+    getCollectionStorePath,
+    getDefaultRegistryPath,
+    loadRegistry,
+} from './core/collectionsStorage.js';
+import { loadStore } from './core/storage.js';
 import { TodoIndicator } from './ui/todoIndicator.js';
 
 export default class SimpleTodoExtension extends Extension {
     enable() {
-        const storePath = getDefaultStorePath();
+        const registryPath = getDefaultRegistryPath();
+        const initialRegistryResult = loadRegistry(registryPath);
+        const activeCollection = getActiveCollection(initialRegistryResult.registry);
+        const storePath = getCollectionStorePath(activeCollection);
         const initialLoadResult = loadStore(storePath);
-        this._indicator = new TodoIndicator({ initialLoadResult, storePath });
+
+        this._indicator = new TodoIndicator({
+            initialRegistryResult,
+            registryPath,
+            initialLoadResult,
+            storePath,
+            onOpenPreferences: () => this.openPreferences(),
+        });
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
 
         this._settings = this.getSettings();

@@ -28,8 +28,22 @@ import {
     deleteSubtask,
     toggleTodoExpanded,
 } from '../core/todoModel.js';
+import {
+    getActiveCollection,
+    setActiveCollection,
+    setPickerViewMode,
+} from '../core/collectionsModel.js';
+import {
+    getCollectionStorePath,
+    getDefaultRegistryPath,
+    isCollectionFolderAccessible,
+    loadRegistry,
+    saveRegistryAtomic,
+} from '../core/collectionsStorage.js';
 import { UndoStack } from '../core/undoStack.js';
-import { saveStoreAtomic } from '../core/storage.js';
+import { createEmptyStore } from '../core/todoModel.js';
+import { loadStore, saveStoreAtomic } from '../core/storage.js';
+import { CollectionPicker } from './collectionPicker.js';
 import { DragController } from './dragController.js';
 import {
     buildSubtaskToggleButton,
@@ -51,7 +65,13 @@ export class TodoIndicator extends PanelMenu.Button {
         GObject.registerClass(this);
     }
 
-    constructor({ initialLoadResult, storePath }) {
+    constructor({
+        initialRegistryResult,
+        registryPath,
+        initialLoadResult,
+        storePath,
+        onOpenPreferences = null,
+    }) {
         super(0.0, 'To-Do', false);
 
         const icon = new St.Icon({
@@ -60,12 +80,18 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         this.add_child(icon);
 
-        this._storePath = storePath;
+        this._registryPath = registryPath ?? getDefaultRegistryPath();
+        const resolvedRegistryResult = initialRegistryResult ?? loadRegistry(this._registryPath);
+        this._registry = resolvedRegistryResult.registry;
+        this._isRegistryCorrupt = !resolvedRegistryResult.ok;
+        this._activeCollection = getActiveCollection(this._registry);
+        this._storePath = storePath ?? getCollectionStorePath(this._activeCollection);
+        this._folderMissing = !isCollectionFolderAccessible(this._activeCollection);
         this._store = initialLoadResult.store;
         this._isCorrupt = !initialLoadResult.ok;
-        this._banner = initialLoadResult.ok
-            ? null
-            : this._buildLoadBanner(initialLoadResult);
+        this._onOpenPreferences = onOpenPreferences;
+        this._pickerOpen = false;
+        this._banner = this._resolveInitialBanner(resolvedRegistryResult, initialLoadResult);
         this._composerOpen = false;
         this._composerError = null;
         this._copyFeedbackTimerId = 0;
@@ -98,6 +124,24 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         this._connectSignals();
         this._render();
+    }
+
+    _resolveInitialBanner(registryResult, storeResult) {
+        if (this._folderMissing) {
+            return {
+                title: 'Folder not found',
+                body: `Collection folder is missing or inaccessible: ${this._activeCollection.folderPath}. Switch collections or open Preferences to fix it.`,
+            };
+        }
+        if (registryResult && !registryResult.ok) {
+            return {
+                title: 'Could not read collections.json',
+                body: 'Your existing collections.json could not be loaded and fell back to Personal. Saving collection changes will back it up first.',
+            };
+        }
+        if (storeResult && !storeResult.ok)
+            return this._buildLoadBanner(storeResult);
+        return null;
     }
 
     _buildLoadBanner(loadResult) {
@@ -134,6 +178,39 @@ export class TodoIndicator extends PanelMenu.Button {
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         }));
+
+        const collectionBtnContent = new St.BoxLayout({
+            style_class: 'todo-header-collection-btn-content',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        collectionBtnContent.add_child(new St.Icon({
+            icon_name: 'folder-symbolic',
+            icon_size: 14,
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        this._collectionLabel = new St.Label({
+            text: this._activeCollection.name,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        this._collectionLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        collectionBtnContent.add_child(this._collectionLabel);
+        this._collectionChevron = new St.Icon({
+            icon_name: 'pan-down-symbolic',
+            icon_size: 12,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        collectionBtnContent.add_child(this._collectionChevron);
+
+        this._collectionBtn = new St.Button({
+            style_class: 'todo-header-collection-btn',
+            can_focus: true,
+            y_align: Clutter.ActorAlign.CENTER,
+            accessible_name: 'Collections',
+            child: collectionBtnContent,
+        });
+        this._collectionBtn.connectObject('clicked', () => this._togglePicker(), this);
+        header.add_child(this._collectionBtn);
+
         this._totalLabel = new St.Label({
             style_class: 'todo-total',
             y_align: Clutter.ActorAlign.CENTER,
@@ -141,10 +218,19 @@ export class TodoIndicator extends PanelMenu.Button {
         header.add_child(this._totalLabel);
         this._rootBox.add_child(header);
 
+        // Collection Picker View (toggled from header)
+        this._picker = new CollectionPicker({
+            onSelectCollection: id => this._selectCollection(id),
+            onChangeViewMode: mode => this._changePickerViewMode(mode),
+            onManageCollections: () => this._openPreferences(),
+        });
+        this._rootBox.add_child(this._picker);
+
         // Overview Bar
-        const overview = new St.BoxLayout({
+        this._overview = new St.BoxLayout({
             style_class: 'todo-overview',
         });
+        const overview = this._overview;
         this._statNumLabels = {};
         this._statButtons = {};
         this._groupBoxes = new Map();
@@ -324,10 +410,11 @@ export class TodoIndicator extends PanelMenu.Button {
         this._rootBox.add_child(this._composerWrap);
 
         // Footer Dock
-        const footer = new St.BoxLayout({
+        this._footer = new St.BoxLayout({
             style_class: 'todo-footer',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        const footer = this._footer;
         this._newBtn = this._createNewTaskButton('todo-footer-new', {
             x_expand: true,
             x_align: Clutter.ActorAlign.START,
@@ -365,17 +452,20 @@ export class TodoIndicator extends PanelMenu.Button {
         this.menu.connectObject(
             'open-state-changed',
             (_menu, isOpen) => {
-                if (!isOpen) {
-                    this._stopScrollAnimation();
-                    this._clearCopyFeedback();
-                    this._drag.cleanup();
-                    this._dismissTransientEditors();
-                    if (!this._undoStack.isEmpty) {
-                        this._undoStack.clear();
-                        this._updateUndoBar();
-                    }
-                    this._render();
+                if (isOpen) {
+                    this._reloadFromDisk();
+                    return;
                 }
+                this._pickerOpen = false;
+                this._stopScrollAnimation();
+                this._clearCopyFeedback();
+                this._drag.cleanup();
+                this._dismissTransientEditors();
+                if (!this._undoStack.isEmpty) {
+                    this._undoStack.clear();
+                    this._updateUndoBar();
+                }
+                this._render();
             },
             this
         );
@@ -411,6 +501,10 @@ export class TodoIndicator extends PanelMenu.Button {
         );
 
         if (symbol === Clutter.KEY_Escape) {
+            if (this._pickerOpen) {
+                this._closePicker();
+                return Clutter.EVENT_STOP;
+            }
             if (this._subtaskUi.editingSubtaskId !== null || this._subtaskUi.addingForTodoId !== null) {
                 this._clearSubtaskUi();
                 this._renderAndFocusMenu();
@@ -448,6 +542,9 @@ export class TodoIndicator extends PanelMenu.Button {
             Clutter.ModifierType.SUPER_MASK
         )) === Clutter.ModifierType.CONTROL_MASK;
 
+        if (this._pickerOpen)
+            return Clutter.EVENT_PROPAGATE;
+
         if (isCtrlOnly && (symbol === Clutter.KEY_z || symbol === Clutter.KEY_Z)) {
             if (isTextFocus || this._edit.itemId !== null || this._composerOpen || hasSubtaskInput)
                 return Clutter.EVENT_PROPAGATE;
@@ -477,6 +574,8 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _openComposer() {
+        if (this._folderMissing)
+            return;
         this._clearSubtaskUi();
         if (this._edit.itemId !== null) {
             this._clearEditState();
@@ -534,6 +633,14 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _commitStore(nextStore, errorTitle) {
+        if (this._folderMissing) {
+            this._banner = {
+                title: 'Folder not found',
+                body: `Collection folder is missing or inaccessible: ${this._activeCollection.folderPath}. Switch collections or open Preferences to fix it.`,
+            };
+            this._updateBanner();
+            return false;
+        }
         const saveResult = saveStoreAtomic(this._storePath, nextStore, {
             backupCorrupt: this._isCorrupt,
         });
@@ -606,7 +713,104 @@ export class TodoIndicator extends PanelMenu.Button {
         this._edit.error = null;
     }
 
+    _reloadFromDisk() {
+        const registryResult = loadRegistry(this._registryPath);
+        this._registry = registryResult.registry;
+        this._isRegistryCorrupt = !registryResult.ok;
+        this._activeCollection = getActiveCollection(this._registry);
+        this._storePath = getCollectionStorePath(this._activeCollection);
+        this._folderMissing = !isCollectionFolderAccessible(this._activeCollection);
+
+        const loadResult = this._folderMissing
+            ? { ok: true, status: 'empty', store: createEmptyStore() }
+            : loadStore(this._storePath);
+        this._store = loadResult.store;
+        this._isCorrupt = !loadResult.ok;
+        this._banner = this._resolveInitialBanner(registryResult, loadResult);
+        this._render();
+    }
+
+    _togglePicker() {
+        if (this._pickerOpen) {
+            this._closePicker();
+            return;
+        }
+        this._dismissTransientEditors();
+        const registryResult = loadRegistry(this._registryPath);
+        this._registry = registryResult.registry;
+        this._isRegistryCorrupt = !registryResult.ok;
+        this._pickerOpen = true;
+        this._render();
+        this._picker.focusFirst();
+    }
+
+    _closePicker() {
+        if (!this._pickerOpen)
+            return;
+        this._pickerOpen = false;
+        this._renderAndFocusMenu();
+    }
+
+    _selectCollection(collectionId) {
+        if (collectionId === this._activeCollection.id) {
+            this._closePicker();
+            return;
+        }
+
+        const nextResult = setActiveCollection(this._registry, collectionId);
+        if (!nextResult.ok)
+            return;
+
+        this._drag.cleanup();
+        this._dismissTransientEditors();
+        this._undoStack.clear();
+
+        const saveResult = saveRegistryAtomic(this._registryPath, nextResult.registry, {
+            backupCorrupt: this._isRegistryCorrupt,
+        });
+        this._registry = nextResult.registry;
+        if (saveResult.ok)
+            this._isRegistryCorrupt = false;
+
+        this._activeCollection = getActiveCollection(this._registry);
+        this._storePath = getCollectionStorePath(this._activeCollection);
+        this._folderMissing = !isCollectionFolderAccessible(this._activeCollection);
+
+        const loadResult = this._folderMissing
+            ? { ok: true, status: 'empty', store: createEmptyStore() }
+            : loadStore(this._storePath);
+        this._store = loadResult.store;
+        this._isCorrupt = !loadResult.ok;
+        this._banner = saveResult.ok
+            ? this._resolveInitialBanner({ ok: !this._isRegistryCorrupt }, loadResult)
+            : { title: 'Could not save collection selection', body: saveResult.error };
+
+        this._pickerOpen = false;
+        this._renderAndFocusMenu();
+    }
+
+    _changePickerViewMode(mode) {
+        const nextResult = setPickerViewMode(this._registry, mode);
+        if (!nextResult.ok)
+            return;
+
+        const saveResult = saveRegistryAtomic(this._registryPath, nextResult.registry, {
+            backupCorrupt: this._isRegistryCorrupt,
+        });
+        this._registry = nextResult.registry;
+        if (saveResult.ok)
+            this._isRegistryCorrupt = false;
+        this._picker.render(this._registry);
+    }
+
+    _openPreferences() {
+        this.menu.close();
+        this._onOpenPreferences?.();
+    }
+
     _startEditing(itemId) {
+        if (this._folderMissing)
+            return;
         const target = this._store.items.find(item => item.id === itemId);
         if (!target)
             return;
@@ -884,8 +1088,37 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _render() {
+        this._collectionLabel.text = this._activeCollection.name;
+        this._collectionChevron.icon_name = this._pickerOpen
+            ? 'pan-up-symbolic'
+            : 'pan-down-symbolic';
+        this._collectionBtn.style_class = this._pickerOpen
+            ? 'todo-header-collection-btn todo-header-collection-btn-active'
+            : 'todo-header-collection-btn';
+
         const counts = getStatusCounts(this._store.items);
         this._totalLabel.text = `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}`;
+
+        if (this._pickerOpen) {
+            this._overview.hide();
+            this._bannerBox.hide();
+            this._scrollView.hide();
+            this._undoBar.hide();
+            this._composerWrap.hide();
+            this._footer.hide();
+            this._picker.show();
+            this._picker.render(this._registry);
+            return;
+        }
+
+        this._picker.hide();
+        this._overview.show();
+        this._scrollView.show();
+        this._footer.show();
+
+        this._newBtn.reactive = !this._folderMissing;
+        this._newBtn.can_focus = !this._folderMissing;
+        this._newBtn.opacity = this._folderMissing ? 110 : 255;
 
         STATUS_ORDER.forEach((key, idx) => {
             const label = this._statNumLabels[key];
