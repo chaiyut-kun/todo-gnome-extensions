@@ -7,8 +7,8 @@ import {
     validateCollection,
     normalizeFolderPath,
 } from './collectionsModel.js';
-import { isPlainObject, getStatusCounts } from './todoModel.js';
-import { loadStore, backupCorruptFile } from './storage.js';
+import { isPlainObject, getStatusCounts, prepareMoveToStore } from './todoModel.js';
+import { loadStore, saveStoreAtomic, backupCorruptFile } from './storage.js';
 
 function corruptResult(error, defaultDir) {
     return {
@@ -211,4 +211,63 @@ export function loadCollectionSummary(collection) {
     const counts = getStatusCounts(storeResult.store?.items ?? []);
 
     return { accessible, storeResult, counts };
+}
+
+/**
+ * Move one TodoItem from sourceCollection to destCollection using destination-first
+ * atomic persistence and rollback if writing the source store fails.
+ * @param {{ sourceCollection: object, destCollection: object, sourceStore: object, itemId: string, idGenerator?: () => string }} params
+ * @returns {{ ok: true, sourceStore: object, destStore: object, movedItem: object, idRegenerated: boolean } | { ok: false, error: string, rolledBack?: boolean }}
+ */
+export function moveTodoBetweenCollections({
+    sourceCollection,
+    destCollection,
+    sourceStore,
+    itemId,
+    idGenerator,
+}) {
+    if (!sourceCollection || !destCollection)
+        return { ok: false, error: 'Source and destination collections are required' };
+    if (sourceCollection.id === destCollection.id)
+        return { ok: false, error: 'Source and destination collections must differ' };
+    if (!isCollectionFolderAccessible(destCollection))
+        return { ok: false, error: `Destination folder is missing or inaccessible: ${destCollection.folderPath}` };
+
+    const destPath = getCollectionStorePath(destCollection);
+    const priorDestExisted = GLib.file_test(destPath, GLib.FileTest.EXISTS);
+    const destLoad = loadStore(destPath);
+    if (!destLoad.ok)
+        return { ok: false, error: destLoad.error || 'Destination store is corrupted' };
+
+    const plan = prepareMoveToStore(sourceStore, destLoad.store, itemId, { idGenerator });
+    if (!plan.ok)
+        return plan;
+
+    const destSave = saveStoreAtomic(destPath, plan.destStore);
+    if (!destSave.ok)
+        return { ok: false, error: destSave.error || 'Could not save destination store' };
+
+    const sourcePath = getCollectionStorePath(sourceCollection);
+    const sourceSave = saveStoreAtomic(sourcePath, plan.sourceStore);
+    if (!sourceSave.ok) {
+        let rolledBack = false;
+        if (priorDestExisted)
+            rolledBack = saveStoreAtomic(destPath, destLoad.store).ok;
+        else
+            rolledBack = GLib.unlink(destPath) === 0;
+
+        return {
+            ok: false,
+            rolledBack,
+            error: sourceSave.error || 'Could not save source store',
+        };
+    }
+
+    return {
+        ok: true,
+        sourceStore: plan.sourceStore,
+        destStore: plan.destStore,
+        movedItem: plan.movedItem,
+        idRegenerated: plan.idRegenerated,
+    };
 }
