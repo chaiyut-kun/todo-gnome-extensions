@@ -5,9 +5,9 @@
 ## Now
 - **Slice:** `005-folder-collections` — Folder-Backed Collections
 - **Branch:** `005-folder-collections`
-- **Step:** Implement (Tasks 1–6) + Verification + Converge ครบแล้ว — **รอ Gate 3 (Code Review + PR)**
+- **Step:** Gate 3 Approved — อัปเดต `GLOSSARY.md`, push branch และเปิด PR บน GitHub
 - **Task:** —
-- **Blocked / รอ decision:** รอ approve Gate 3 (Code Review + เปิด PR)
+- **Blocked / รอ decision:** —
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
@@ -23,7 +23,7 @@
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ |
+| 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 006-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning

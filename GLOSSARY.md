@@ -43,3 +43,15 @@ _Avoid_: History entry, rollback record, tombstones
 **UndoStack**:
 An ephemeral LIFO stack of **UndoAction** entries maintained while the **Todo Popover** is open and cleared when it closes or the extension disables.
 _Avoid_: History buffer, redo queue, undo log
+
+**Collection**:
+A named grouping of **TodoItem**s bound to a local folder (`id`, `name`, `folderPath`, `isDefault`), persisted in `<folderPath>/todos.json`; the built-in **Default Collection** (`Personal`) points to the default `TodoStore` directory and cannot be unlinked.
+_Avoid_: Workspace, project, folder-group
+
+**CollectionRegistry**:
+The versioned local configuration (`collections.json`) storing all **Collection** entries, `activeCollectionId`, and `pickerViewMode` (`list` | `board`).
+_Avoid_: Collection config, manifest, index
+
+**Collection Picker**:
+The `List` / `Board` view inside the **Todo Popover** for switching the active **Collection** or opening Preferences (`Manage Collections…`).
+_Avoid_: Folder switcher, collection dropdown
