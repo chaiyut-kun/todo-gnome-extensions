@@ -3,7 +3,13 @@ import Gio from 'gi://Gio';
 import System from 'system';
 import { runAll } from './harness.js';
 
-const SUITE_FILES = ['./todoModel.test.js', './undoStack.test.js', './storage.test.js'];
+const SUITE_FILES = [
+    './todoModel.test.js',
+    './undoStack.test.js',
+    './storage.test.js',
+    './collectionsModel.test.js',
+    './collectionsStorage.test.js',
+];
 
 /**
  * Import every suite file that exists, then run all registered tests.
