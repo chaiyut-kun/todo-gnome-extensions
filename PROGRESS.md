@@ -5,9 +5,9 @@
 ## Now
 - **Slice:** `005-folder-collections` — Folder-Backed Collections
 - **Branch:** `005-folder-collections`
-- **Step:** Gate 2 Approved — กำลัง implement (Task 1–2 via `opencode`, Task 3–6 via Antigravity)
-- **Task:** Task 1–2 (`collectionsModel.js`, `collectionsStorage.js`) ✅ — ต่อไป Task 3 (`prefs.js`, Antigravity)
-- **Blocked / รอ decision:** —
+- **Step:** Implement (Tasks 1–6) + Verification + Converge ครบแล้ว — **รอ Gate 3 (Code Review + PR)**
+- **Task:** —
+- **Blocked / รอ decision:** รอ approve Gate 3 (Code Review + เปิด PR)
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
@@ -23,7 +23,7 @@
 | 002-edit-delete-undo | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
+| 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ |
 | 006-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
@@ -52,3 +52,4 @@
 - 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `005-folder-collections`: แตกงาน 6 Tasks ลง [impl-plan.md](specs/005-folder-collections/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–6 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 14/14 FRs (0 Critical issues) — รอ Gate 2
 - 2026-12-22 — Task 1 (`collectionsModel.js`): TDD 10 tests (normalize/add/rename/remove/active/view-mode/getActive) ผ่าน + `make check` 70/70 PASS
 - 2026-12-22 — Task 2 (`collectionsStorage.js`): TDD 9 tests (paths/serialize/load/save round-trip, corrupt/unsupported version, default restore, corrupt backup, folder accessibility & summary) ผ่าน + `make check` 89/89 PASS
+- 2026-12-22 — Tasks 3–6 (`ff64050`, `91f53df`, `c4a49c0`, `2ee9623`): `prefs.js` (GTK4 + `Gtk.FileDialog`), `collectionPicker.js` (List/Board), `TodoIndicator` integration, `make check` 89/89 PASS, `make package` OK, และ `make proof SCENARIO=005_collections` PASS (6 keyframes + `proof.mp4`) — พร้อม Gate 3
