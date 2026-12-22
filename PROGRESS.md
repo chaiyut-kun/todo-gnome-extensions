@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** `005-folder-collections` — Folder-Backed Collections
-- **Branch:** `005-folder-collections`
-- **Step:** Gate 3 Approved — อัปเดต `GLOSSARY.md`, push branch และเปิด PR บน GitHub
-- **Task:** —
+- **Slice:** `006-move-to-collection` — Move TodoItem to Another Collection
+- **Branch:** `006-move-to-collection` (branched from `005-folder-collections`)
+- **Step:** Gate 2 Approved — Implementing Task 1 (`prepareMoveToStore`)
+- **Task:** Task 1 `[AI · opencode]`
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -24,7 +24,8 @@
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 006-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
+| 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | ⬜ | ⬜ | ⬜ |
+| 007-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
 ระดับ: 0 ยังไม่รู้จัก · 1 เคยได้ยิน · 2 ทำได้เมื่อมีคน guide · 3 ทำเองได้ · 4 อธิบายให้คนอื่นได้
@@ -53,3 +54,6 @@
 - 2026-12-22 — Task 1 (`collectionsModel.js`): TDD 10 tests (normalize/add/rename/remove/active/view-mode/getActive) ผ่าน + `make check` 70/70 PASS
 - 2026-12-22 — Task 2 (`collectionsStorage.js`): TDD 9 tests (paths/serialize/load/save round-trip, corrupt/unsupported version, default restore, corrupt backup, folder accessibility & summary) ผ่าน + `make check` 89/89 PASS
 - 2026-12-22 — Tasks 3–6 (`ff64050`, `91f53df`, `c4a49c0`, `2ee9623`): `prefs.js` (GTK4 + `Gtk.FileDialog`), `collectionPicker.js` (List/Board), `TodoIndicator` integration, `make check` 89/89 PASS, `make package` OK, และ `make proof SCENARIO=005_collections` PASS (6 keyframes + `proof.mp4`) — พร้อม Gate 3
+- 2026-12-22 — `/grill-me` (Q1–Q10) + `/speckit-specify` Slice `006-move-to-collection`: สร้าง [spec.md](specs/006-move-to-collection/spec.md) และ [requirements.md](specs/006-move-to-collection/checklists/requirements.md) (10 FRs, 4 SCs, 0 `[NEEDS CLARIFICATION]`) — พร้อม Gate 1 หรือ `/speckit-checklist`
+- 2026-12-22 — Gate 1 Approved + `/speckit-plan` Slice `006-move-to-collection`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/move-to-collection-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
+- 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `006-move-to-collection`: แตกงาน 5 Tasks ลง [impl-plan.md](specs/006-move-to-collection/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–5 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 10/10 FRs (0 Critical issues) — รอ Gate 2
