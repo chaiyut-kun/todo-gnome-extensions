@@ -6,7 +6,7 @@
 - **Slice:** `005-folder-collections` — Folder-Backed Collections
 - **Branch:** `005-folder-collections`
 - **Step:** Gate 2 Approved — กำลัง implement (Task 1–2 via `opencode`, Task 3–6 via Antigravity)
-- **Task:** Task 1 (`collectionsModel.js`) & Task 2 (`collectionsStorage.js`)
+- **Task:** Task 1 (`collectionsModel.js`) ✅ — ต่อไป Task 2 (`collectionsStorage.js`)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -50,3 +50,4 @@
 - 2026-12-22 — `/speckit-checklist` Slice `005-folder-collections`: สร้าง [spec-review.md](specs/005-folder-collections/checklists/spec-review.md) (13 items) สำหรับตรวจก่อน Gate 1
 - 2026-12-22 — Gate 1 Approved + `/speckit-plan` Slice `005-folder-collections`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/collections-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
 - 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `005-folder-collections`: แตกงาน 6 Tasks ลง [impl-plan.md](specs/005-folder-collections/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–6 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 14/14 FRs (0 Critical issues) — รอ Gate 2
+- 2026-12-22 — Task 1 (`collectionsModel.js`): TDD 10 tests (normalize/add/rename/remove/active/view-mode/getActive) ผ่าน + `make check` 70/70 PASS
