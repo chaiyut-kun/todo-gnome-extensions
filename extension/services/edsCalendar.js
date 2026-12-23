@@ -1,3 +1,5 @@
+import Gio from 'gi://Gio';
+
 import {
     buildEventPayload,
     getCalendarDisplayName,
@@ -5,6 +7,8 @@ import {
     pickDefaultCalendarColor,
     shouldSyncItem,
 } from '../core/calendarSyncPlan.js';
+
+const CONNECT_TIMEOUT_SECONDS = 30;
 
 let _edsModulesPromise = null;
 
@@ -44,9 +48,9 @@ function isNotFoundError(err, ECal) {
     return msg.includes('object not found') || msg.includes('not found');
 }
 
-function createSourceRegistry(EDataServer) {
+function createSourceRegistry(EDataServer, cancellable) {
     return new Promise((resolve, reject) => {
-        EDataServer.SourceRegistry.new(null, (_obj, res) => {
+        EDataServer.SourceRegistry.new(cancellable, (_obj, res) => {
             try {
                 resolve(EDataServer.SourceRegistry.new_finish(res));
             } catch (err) {
@@ -56,9 +60,9 @@ function createSourceRegistry(EDataServer) {
     });
 }
 
-function commitSource(registry, source) {
+function commitSource(registry, source, cancellable) {
     return new Promise((resolve, reject) => {
-        registry.commit_source(source, null, (obj, res) => {
+        registry.commit_source(source, cancellable, (obj, res) => {
             try {
                 resolve(obj.commit_source_finish(res));
             } catch (err) {
@@ -68,9 +72,9 @@ function commitSource(registry, source) {
     });
 }
 
-function writeSource(source) {
+function writeSource(source, cancellable) {
     return new Promise((resolve, reject) => {
-        source.write(null, (obj, res) => {
+        source.write(cancellable, (obj, res) => {
             try {
                 resolve(obj.write_finish(res));
             } catch (err) {
@@ -80,9 +84,9 @@ function writeSource(source) {
     });
 }
 
-function removeSource(source) {
+function removeSource(source, cancellable) {
     return new Promise((resolve, reject) => {
-        source.remove(null, (obj, res) => {
+        source.remove(cancellable, (obj, res) => {
             try {
                 resolve(obj.remove_finish(res));
             } catch (err) {
@@ -92,21 +96,27 @@ function removeSource(source) {
     });
 }
 
-function connectCalClient(ECal, source) {
+function connectCalClient(ECal, source, cancellable) {
     return new Promise((resolve, reject) => {
-        ECal.Client.connect(source, ECal.ClientSourceType.EVENTS, -1, null, (_obj, res) => {
-            try {
-                resolve(ECal.Client.connect_finish(res));
-            } catch (err) {
-                reject(err);
+        ECal.Client.connect(
+            source,
+            ECal.ClientSourceType.EVENTS,
+            CONNECT_TIMEOUT_SECONDS,
+            cancellable,
+            (_obj, res) => {
+                try {
+                    resolve(ECal.Client.connect_finish(res));
+                } catch (err) {
+                    reject(err);
+                }
             }
-        });
+        );
     });
 }
 
-function createEventObject(client, component, ECal) {
+function createEventObject(client, component, ECal, cancellable) {
     return new Promise((resolve, reject) => {
-        client.create_object(component, ECal.OperationFlags.NONE, null, (obj, res) => {
+        client.create_object(component, ECal.OperationFlags.NONE, cancellable, (obj, res) => {
             try {
                 const [, uid] = obj.create_object_finish(res);
                 resolve(uid);
@@ -117,9 +127,9 @@ function createEventObject(client, component, ECal) {
     });
 }
 
-function modifyEventObject(client, component, ECal) {
+function modifyEventObject(client, component, ECal, cancellable) {
     return new Promise((resolve, reject) => {
-        client.modify_object(component, ECal.ObjModType.THIS, ECal.OperationFlags.NONE, null, (obj, res) => {
+        client.modify_object(component, ECal.ObjModType.THIS, ECal.OperationFlags.NONE, cancellable, (obj, res) => {
             try {
                 resolve(obj.modify_object_finish(res));
             } catch (err) {
@@ -129,9 +139,9 @@ function modifyEventObject(client, component, ECal) {
     });
 }
 
-function removeEventObject(client, uid, ECal) {
+function removeEventObject(client, uid, ECal, cancellable) {
     return new Promise((resolve, reject) => {
-        client.remove_object(uid, null, ECal.ObjModType.THIS, ECal.OperationFlags.NONE, null, (obj, res) => {
+        client.remove_object(uid, null, ECal.ObjModType.THIS, ECal.OperationFlags.NONE, cancellable, (obj, res) => {
             try {
                 resolve(obj.remove_object_finish(res));
             } catch (err) {
@@ -158,6 +168,7 @@ function buildVEventComponent(ICalGLib, payload) {
 export class EdsCalendarService {
     constructor() {
         this._destroyed = false;
+        this._cancellable = new Gio.Cancellable();
         this._registry = null;
         this._clients = new Map();
         this._queue = Promise.resolve();
@@ -165,14 +176,16 @@ export class EdsCalendarService {
 
     _enqueue(fn) {
         if (this._destroyed)
-            return Promise.resolve({ ok: true });
+            return Promise.resolve({ ok: true, cancelled: true });
 
         const run = async () => {
             if (this._destroyed)
-                return { ok: true };
+                return { ok: true, cancelled: true };
             try {
                 return await fn();
             } catch (err) {
+                if (this._destroyed)
+                    return { ok: true, cancelled: true };
                 return { ok: false, error: errorMessage(err) };
             }
         };
@@ -185,7 +198,7 @@ export class EdsCalendarService {
     async _ensureRegistry() {
         const mods = await loadEdsModules();
         if (!this._registry)
-            this._registry = await createSourceRegistry(mods.EDataServer);
+            this._registry = await createSourceRegistry(mods.EDataServer, this._cancellable);
         return { ...mods, registry: this._registry };
     }
 
@@ -219,7 +232,7 @@ export class EdsCalendarService {
         calExt.set_color(pickDefaultCalendarColor(collection.id, usedColors));
         calExt.set_selected(true);
 
-        await commitSource(registry, source);
+        await commitSource(registry, source, this._cancellable);
 
         const committed = registry.ref_source(calUid);
         return committed ?? source;
@@ -228,22 +241,32 @@ export class EdsCalendarService {
     async _getClient(collectionId, source, ECal) {
         const cached = this._clients.get(collectionId);
         if (cached)
-            return cached;
-        const client = await connectCalClient(ECal, source);
-        this._clients.set(collectionId, client);
-        return client;
+            return { client: cached, fromCache: true };
+        const client = await connectCalClient(ECal, source, this._cancellable);
+        if (!this._destroyed)
+            this._clients.set(collectionId, client);
+        return { client, fromCache: false };
     }
 
-    async _upsertEventInternal(collection, payload, ctx) {
+    async _upsertEventInternal(collection, payload, ctx, allowRetry = true) {
         const source = await this._ensureCollectionCalendar(collection, ctx);
-        const client = await this._getClient(collection.id, source, ctx.ECal);
+        const { client, fromCache } = await this._getClient(collection.id, source, ctx.ECal);
         const component = buildVEventComponent(ctx.ICalGLib, payload);
         try {
-            await modifyEventObject(client, component, ctx.ECal);
+            try {
+                await modifyEventObject(client, component, ctx.ECal, this._cancellable);
+            } catch (err) {
+                if (!isNotFoundError(err, ctx.ECal))
+                    throw err;
+                await createEventObject(client, component, ctx.ECal, this._cancellable);
+            }
         } catch (err) {
-            if (!isNotFoundError(err, ctx.ECal))
-                throw err;
-            await createEventObject(client, component, ctx.ECal);
+            if (!this._destroyed && allowRetry && fromCache) {
+                this._clients.delete(collection.id);
+                await this._upsertEventInternal(collection, payload, ctx, false);
+                return;
+            }
+            throw err;
         }
     }
 
@@ -259,16 +282,27 @@ export class EdsCalendarService {
         return this._enqueue(async () => {
             const ctx = await this._ensureRegistry();
             const calUid = getCalendarSourceUid(collectionId);
-            const source = ctx.registry.ref_source(calUid);
-            if (!source)
-                return { ok: true };
-            const client = await this._getClient(collectionId, source, ctx.ECal);
-            try {
-                await removeEventObject(client, eventUid, ctx.ECal);
-            } catch (err) {
-                if (!isNotFoundError(err, ctx.ECal))
+            const runDelete = async allowRetry => {
+                const source = ctx.registry.ref_source(calUid);
+                if (!source) {
+                    this._clients.delete(collectionId);
+                    return;
+                }
+                const { client, fromCache } = await this._getClient(collectionId, source, ctx.ECal);
+                try {
+                    await removeEventObject(client, eventUid, ctx.ECal, this._cancellable);
+                } catch (err) {
+                    if (isNotFoundError(err, ctx.ECal))
+                        return;
+                    if (!this._destroyed && allowRetry && fromCache) {
+                        this._clients.delete(collectionId);
+                        await runDelete(false);
+                        return;
+                    }
                     throw err;
-            }
+                }
+            };
+            await runDelete(true);
             return { ok: true };
         });
     }
@@ -281,7 +315,7 @@ export class EdsCalendarService {
             if (!source)
                 return { ok: true };
             source.set_display_name(getCalendarDisplayName(newCollectionName));
-            await writeSource(source);
+            await writeSource(source, this._cancellable);
             return { ok: true };
         });
     }
@@ -294,7 +328,7 @@ export class EdsCalendarService {
             this._clients.delete(collectionId);
             if (!source)
                 return { ok: true };
-            await removeSource(source);
+            await removeSource(source, this._cancellable);
             return { ok: true };
         });
     }
@@ -313,6 +347,7 @@ export class EdsCalendarService {
 
     destroy() {
         this._destroyed = true;
+        this._cancellable.cancel();
         this._clients.clear();
         this._registry = null;
     }
