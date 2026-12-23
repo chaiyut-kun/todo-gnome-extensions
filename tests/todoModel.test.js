@@ -1154,3 +1154,166 @@ test('prepareMoveToStore returns error when itemId is not found in sourceStore',
     assertEqual(result.ok, false);
     assertEqual(result.error, 'Todo item not found');
 });
+
+// ---------------------------------------------------------------------------
+// Slice 007: Optional dueDate validation, add/update/clear & move preservation
+// ---------------------------------------------------------------------------
+
+test('validateTodoItem accepts legacy item without dueDate and valid dueDate, rejects invalid dueDate', () => {
+    // Legacy item without dueDate (omitted or explicitly undefined) passes
+    assertEqual(validateTodoItem(makeItem(), 0), null);
+    assertEqual(validateTodoItem(makeItem({ dueDate: undefined }), 0), null);
+
+    // Valid calendar dates pass, including leap day
+    assertEqual(validateTodoItem(makeItem({ dueDate: '2026-12-25' }), 0), null);
+    assertEqual(validateTodoItem(makeItem({ dueDate: '2024-02-29' }), 0), null);
+
+    // Non-existent calendar dates and malformed values are rejected
+    for (const dueDate of ['2026-02-29', '2026-04-31', '2026-13-01', '2026-1-5', '', null, 123]) {
+        assertEqual(
+            typeof validateTodoItem(makeItem({ dueDate }), 0),
+            'string',
+            `dueDate=${JSON.stringify(dueDate)}`
+        );
+    }
+});
+
+test('addTodo sets dueDate when provided and omits the field when unset', () => {
+    const dated = addTodo(createEmptyStore(), 'Pay rent', { ...FIXED_DEPS, dueDate: '2026-12-30' });
+    assertEqual(dated.ok, true);
+    assertEqual(dated.item.dueDate, '2026-12-30');
+    assertEqual(dated.store.items[0].dueDate, '2026-12-30');
+
+    for (const deps of [{ ...FIXED_DEPS }, { ...FIXED_DEPS, dueDate: undefined }, { ...FIXED_DEPS, dueDate: null }, { ...FIXED_DEPS, dueDate: '' }]) {
+        const result = addTodo(createEmptyStore(), 'No date', deps);
+        assertEqual(result.ok, true);
+        assertEqual('dueDate' in result.item, false, `deps.dueDate=${JSON.stringify(deps.dueDate)}`);
+    }
+
+    const undated = addTodo(createEmptyStore(), 'No date');
+    assertEqual(undated.ok, true);
+    assertEqual('dueDate' in undated.item, false);
+
+    // createTodoItem (underlying addTodo factory) honours deps.dueDate the same way
+    const created = createTodoItem('Pay rent', { ...FIXED_DEPS, dueDate: '2026-12-30' });
+    assertEqual(created.dueDate, '2026-12-30');
+    assertThrows(
+        () => createTodoItem('Bad', { ...FIXED_DEPS, dueDate: '2026-02-30' }),
+        'Invalid due date'
+    );
+});
+
+test('addTodo rejects invalid dueDate without touching the store', () => {
+    const store = createEmptyStore();
+
+    for (const dueDate of ['2026-02-30', '2026-02-29', '2026-13-01', '2026-1-5', 123]) {
+        const result = addTodo(store, 'Bad', { dueDate });
+        assertEqual(result.ok, false, `dueDate=${JSON.stringify(dueDate)}`);
+        assertEqual(result.error, 'Invalid due date', `dueDate=${JSON.stringify(dueDate)}`);
+    }
+
+    assertDeepEqual(store, { version: 1, items: [] }, 'store unchanged');
+});
+
+test('updateTodo sets, updates, and clears dueDate without changing item order', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'first', title: 'First' }),
+            makeItem({ id: 'target', title: 'Target' }),
+            makeItem({ id: 'last', title: 'Last', status: 'done' }),
+        ],
+    };
+    const ids = ['first', 'target', 'last'];
+
+    // Set dueDate on an undated item
+    const set = updateTodo(store, 'target', { dueDate: '2026-12-25' });
+    assertEqual(set.ok, true);
+    assertEqual(set.item.dueDate, '2026-12-25');
+    assertDeepEqual(set.store.items.map(i => i.id), ids, 'position preserved after set');
+    assertEqual('dueDate' in store.items[1], false, 'original store not mutated');
+
+    // undefined keeps the existing dueDate
+    const kept = updateTodo(set.store, 'target', { title: 'Renamed', dueDate: undefined });
+    assertEqual(kept.ok, true);
+    assertEqual(kept.item.dueDate, '2026-12-25');
+    assertEqual(kept.item.title, 'Renamed');
+
+    // Update to a new date
+    const updated = updateTodo(kept.store, 'target', { dueDate: '2027-01-05' });
+    assertEqual(updated.ok, true);
+    assertEqual(updated.item.dueDate, '2027-01-05');
+    assertDeepEqual(updated.store.items.map(i => i.id), ids, 'position preserved after update');
+
+    // Clear with null removes the field entirely
+    const clearedNull = updateTodo(updated.store, 'target', { dueDate: null });
+    assertEqual(clearedNull.ok, true);
+    assertEqual('dueDate' in clearedNull.item, false);
+    assertEqual('dueDate' in clearedNull.store.items[1], false);
+
+    // Clear with '' removes the field entirely
+    const reset = updateTodo(clearedNull.store, 'target', { dueDate: '2026-12-25' });
+    assertEqual(reset.item.dueDate, '2026-12-25');
+    const clearedEmpty = updateTodo(reset.store, 'target', { dueDate: '' });
+    assertEqual(clearedEmpty.ok, true);
+    assertEqual('dueDate' in clearedEmpty.item, false);
+    assertDeepEqual(clearedEmpty.store.items.map(i => i.id), ids, 'position preserved after clear');
+});
+
+test('updateTodo rejects invalid dueDate without touching the store', () => {
+    const store = {
+        version: 1,
+        items: [
+            makeItem({ id: 'first' }),
+            makeItem({ id: 'target', dueDate: '2026-12-25' }),
+            makeItem({ id: 'last' }),
+        ],
+    };
+
+    for (const dueDate of ['2026-02-29', '2026-13-01', 'not-a-date', 123]) {
+        const result = updateTodo(store, 'target', { dueDate });
+        assertEqual(result.ok, false, `dueDate=${JSON.stringify(dueDate)}`);
+        assertEqual(result.error, 'Invalid due date', `dueDate=${JSON.stringify(dueDate)}`);
+    }
+
+    assertEqual(store.items[1].dueDate, '2026-12-25', 'store unchanged');
+    assertDeepEqual(store.items.map(i => i.id), ['first', 'target', 'last'], 'order unchanged');
+});
+
+test('prepareMoveToStore preserves dueDate on normal move and on id collision, omits it when absent', () => {
+    const datedItem = makeItem({ id: 't1', title: 'Dated', dueDate: '2026-12-31' });
+    const sourceStore = { version: 1, items: [datedItem] };
+    const destStore = { version: 1, items: [makeItem({ id: 'd1', title: 'Existing' })] };
+
+    const moved = prepareMoveToStore(sourceStore, destStore, 't1');
+    assertEqual(moved.ok, true);
+    assertEqual(moved.movedItem.dueDate, '2026-12-31');
+    assertEqual(moved.destStore.items[1].dueDate, '2026-12-31');
+
+    // Undated item stays undated (no dueDate key) after a move
+    const undatedSource = { version: 1, items: [makeItem({ id: 't2', title: 'Undated' })] };
+    const undatedDest = { version: 1, items: [] };
+    const undatedMoved = prepareMoveToStore(undatedSource, undatedDest, 't2');
+    assertEqual(undatedMoved.ok, true);
+    assertEqual('dueDate' in undatedMoved.movedItem, false);
+
+    // Explicitly-undefined dueDate is omitted rather than carried as an undefined key
+    const undefinedSource = { version: 1, items: [makeItem({ id: 't3', title: 'Unset', dueDate: undefined })] };
+    const undefinedMoved = prepareMoveToStore(undefinedSource, createEmptyStore(), 't3');
+    assertEqual(undefinedMoved.ok, true);
+    assertEqual('dueDate' in undefinedMoved.movedItem, false);
+
+    // dueDate survives id regeneration on destination collision
+    const collidingSource = { version: 1, items: [makeItem({ id: 'dup-id', title: 'Moved', dueDate: '2027-01-01' })] };
+    const collidingDest = { version: 1, items: [makeItem({ id: 'dup-id', title: 'Already there' })] };
+    let seq = 0;
+    const candidates = ['dup-id', 'fresh-id'];
+    const colliding = prepareMoveToStore(collidingSource, collidingDest, 'dup-id', {
+        idGenerator: () => candidates[seq++],
+    });
+    assertEqual(colliding.ok, true);
+    assertEqual(colliding.idRegenerated, true);
+    assertEqual(colliding.movedItem.id, 'fresh-id');
+    assertEqual(colliding.movedItem.dueDate, '2027-01-01');
+    assertEqual(colliding.destStore.items[1].dueDate, '2027-01-01');
+});
