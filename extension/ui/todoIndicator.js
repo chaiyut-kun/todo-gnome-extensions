@@ -45,7 +45,11 @@ import {
 import { UndoStack } from '../core/undoStack.js';
 import { createEmptyStore } from '../core/todoModel.js';
 import { loadStore, saveStoreAtomic } from '../core/storage.js';
+import { formatDueDateBadge, formatLocalIsoDate } from '../core/dateUtils.js';
+import { planItemSync, planMoveSync } from '../core/calendarSyncPlan.js';
+import { EdsCalendarService } from '../services/edsCalendar.js';
 import { CollectionPicker } from './collectionPicker.js';
+import { InlineDatePicker } from './datePicker.js';
 import { MoveTargetPicker } from './moveTargetPicker.js';
 import { DragController } from './dragController.js';
 import {
@@ -73,6 +77,7 @@ export class TodoIndicator extends PanelMenu.Button {
         registryPath,
         initialLoadResult,
         storePath,
+        settings = null,
         extensionPath = null,
         onOpenPreferences = null,
     }) {
@@ -99,11 +104,14 @@ export class TodoIndicator extends PanelMenu.Button {
         this._folderMissing = !isCollectionFolderAccessible(this._activeCollection);
         this._store = initialLoadResult.store;
         this._isCorrupt = !initialLoadResult.ok;
+        this._settings = settings;
+        this._calendarService = new EdsCalendarService();
         this._onOpenPreferences = onOpenPreferences;
         this._pickerOpen = false;
         this._moveTargetItemId = null;
         this._banner = this._resolveInitialBanner(resolvedRegistryResult, initialLoadResult);
         this._composerOpen = false;
+        this._composerDate = null;
         this._composerError = null;
         this._copyFeedbackTimerId = 0;
         this._moveFeedbackTimerId = 0;
@@ -111,11 +119,13 @@ export class TodoIndicator extends PanelMenu.Button {
         this._edit = {
             itemId: null,
             priority: null,
+            dueDate: null,
             error: null,
             entry: null,
             card: null,
             hint: null,
             draftEditor: null,
+            datePicker: null,
         };
         this._subtaskUi = {
             addingForTodoId: null,
@@ -128,9 +138,12 @@ export class TodoIndicator extends PanelMenu.Button {
             scrollView: this._scrollView,
             onBeforeStart: () => this._dismissTransientEditors(),
             onMove: (itemId, targetStatus, targetIndex) => {
+                const prevItem = this._store.items.find(item => item.id === itemId) ?? null;
                 const result = moveTodo(this._store, itemId, targetStatus, targetIndex);
-                if (result.ok && result.changed)
-                    this._commitStore(result.store, 'Could not move task');
+                if (result.ok && result.changed) {
+                    if (this._commitStore(result.store, 'Could not move task') && result.item)
+                        this._syncItemChange(prevItem, result.item);
+                }
             },
             onRender: () => this._renderAndFocusMenu(),
         });
@@ -402,6 +415,24 @@ export class TodoIndicator extends PanelMenu.Button {
         });
         this._composerBox.add_child(this._composerDraftEditor.widget);
 
+        this._composerDateBtn = this._buildDateTriggerButton(null, () => {
+            this._composerDatePicker?.toggle();
+        });
+        this._composerDatePicker = new InlineDatePicker({
+            initialDate: null,
+            onSelect: isoDate => {
+                this._composerDate = isoDate;
+                this._syncDateTriggerButton(this._composerDateBtn, isoDate);
+                this._entry?.grab_key_focus();
+            },
+            onClose: () => {
+                if (this._composerOpen)
+                    this._entry?.grab_key_focus();
+            },
+        });
+        this._composerBox.add_child(this._composerDateBtn);
+        this._composerBox.add_child(this._composerDatePicker.actor);
+
         const composerFooter = new St.BoxLayout({
             style_class: 'todo-composer-footer',
             y_align: Clutter.ActorAlign.CENTER,
@@ -504,6 +535,15 @@ export class TodoIndicator extends PanelMenu.Button {
             () => this._composerBox.remove_style_class_name('todo-composer-box-focused'),
             this
         );
+
+        this._settings?.connectObject(
+            'changed::calendar-sync-enabled',
+            () => {
+                if (this._isCalendarSyncEnabled())
+                    this._reconcileActiveCollectionCalendar();
+            },
+            this
+        );
     }
 
     _onMenuCapturedEvent(_actor, event) {
@@ -538,12 +578,20 @@ export class TodoIndicator extends PanelMenu.Button {
                 return Clutter.EVENT_STOP;
             }
             if (this._edit.itemId !== null) {
+                if (this._edit.datePicker?.isOpen) {
+                    this._edit.datePicker.close();
+                    return Clutter.EVENT_STOP;
+                }
                 if (this._edit.draftEditor?.cancelSubtaskEdit())
                     return Clutter.EVENT_STOP;
                 this._cancelEditing();
                 return Clutter.EVENT_STOP;
             }
             if (this._composerOpen) {
+                if (this._composerDatePicker?.isOpen) {
+                    this._composerDatePicker.close();
+                    return Clutter.EVENT_STOP;
+                }
                 if (this._composerDraftEditor?.cancelSubtaskEdit())
                     return Clutter.EVENT_STOP;
                 this._closeComposer();
@@ -616,6 +664,10 @@ export class TodoIndicator extends PanelMenu.Button {
 
     _closeComposer() {
         this._composerOpen = false;
+        this._composerDate = null;
+        this._composerDatePicker?.close();
+        this._composerDatePicker?.setDate(null);
+        this._syncDateTriggerButton(this._composerDateBtn, null);
         this._entry.set_text('');
         this._composerDraftEditor?.reset([]);
         this._clearComposerError();
@@ -642,8 +694,12 @@ export class TodoIndicator extends PanelMenu.Button {
 
     _submitComposer() {
         const drafts = this._composerDraftEditor ? this._composerDraftEditor.getDrafts() : [];
-        const deps = drafts.length > 0 ? { subtasks: drafts } : undefined;
-        const result = addTodo(this._store, this._entry.get_text(), deps);
+        const deps = {};
+        if (drafts.length > 0)
+            deps.subtasks = drafts;
+        if (this._composerDate)
+            deps.dueDate = this._composerDate;
+        const result = addTodo(this._store, this._entry.get_text(), Object.keys(deps).length > 0 ? deps : undefined);
         if (!result.ok) {
             this._setComposerError(result.error);
             this._entry.grab_key_focus();
@@ -655,6 +711,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        this._syncItemChange(null, result.item);
         this._closeComposer();
         this._render();
     }
@@ -724,10 +781,12 @@ export class TodoIndicator extends PanelMenu.Button {
         this._edit.entry?.disconnectObject(this);
         this._edit.entry?.clutter_text?.disconnectObject(this);
         this._edit.draftEditor?.destroy();
+        this._edit.datePicker?.destroy();
         this._edit.entry = null;
         this._edit.card = null;
         this._edit.hint = null;
         this._edit.draftEditor = null;
+        this._edit.datePicker = null;
     }
 
     _clearSubtaskUi() {
@@ -741,7 +800,114 @@ export class TodoIndicator extends PanelMenu.Button {
         this._resetEditActors();
         this._edit.itemId = null;
         this._edit.priority = null;
+        this._edit.dueDate = null;
         this._edit.error = null;
+    }
+
+    _isCalendarSyncEnabled() {
+        if (!this._settings)
+            return true;
+        try {
+            return this._settings.get_boolean('calendar-sync-enabled');
+        } catch (_err) {
+            return true;
+        }
+    }
+
+    _reportCalendarSyncFailure(res) {
+        if (!res || res.ok)
+            return;
+        this._banner = {
+            title: 'Calendar sync unavailable',
+            body: `Saved locally, but GNOME Calendar could not be updated: ${res.error}`,
+        };
+        this._updateBanner();
+    }
+
+    _syncItemChange(prevItem, nextItem) {
+        if (!this._calendarService || !this._activeCollection)
+            return;
+        const plan = planItemSync({
+            syncEnabled: this._isCalendarSyncEnabled(),
+            collection: this._activeCollection,
+            prevItem,
+            nextItem,
+        });
+        if (plan.action === 'upsert') {
+            this._calendarService.upsertEvent(plan.collection, plan.payload)
+                .then(res => this._reportCalendarSyncFailure(res));
+        } else if (plan.action === 'delete') {
+            this._calendarService.deleteEvent(plan.collection.id, plan.eventUid)
+                .then(res => this._reportCalendarSyncFailure(res));
+        }
+    }
+
+    _syncMoveChange(sourceCollection, targetCollection, prevItem, movedItem) {
+        if (!this._calendarService)
+            return;
+        const ops = planMoveSync({
+            syncEnabled: this._isCalendarSyncEnabled(),
+            sourceCollection,
+            targetCollection,
+            prevItem,
+            movedItem,
+        });
+        for (const op of ops) {
+            if (op.action === 'delete') {
+                this._calendarService.deleteEvent(op.collection.id, op.eventUid)
+                    .then(res => this._reportCalendarSyncFailure(res));
+            } else if (op.action === 'upsert') {
+                this._calendarService.upsertEvent(op.collection, op.payload)
+                    .then(res => this._reportCalendarSyncFailure(res));
+            }
+        }
+    }
+
+    _reconcileActiveCollectionCalendar() {
+        if (!this._calendarService || !this._activeCollection || !this._store)
+            return;
+        this._calendarService.reconcileCollection(this._activeCollection, this._store.items)
+            .then(res => this._reportCalendarSyncFailure(res));
+    }
+
+    _buildDateTriggerButton(isoDate, onClick) {
+        const icon = new St.Icon({
+            icon_name: 'x-office-calendar-symbolic',
+            icon_size: 13,
+        });
+        const label = new St.Label({
+            style_class: 'todo-date-btn-label',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        const content = new St.BoxLayout({
+            style: 'spacing: 5px;',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        content.add_child(icon);
+        content.add_child(label);
+        const btn = new St.Button({
+            style_class: 'todo-date-btn',
+            accessible_name: 'Set due date',
+            child: content,
+            x_align: Clutter.ActorAlign.START,
+        });
+        btn._dateLabel = label;
+        btn.connectObject('clicked', onClick, this);
+        this._syncDateTriggerButton(btn, isoDate);
+        return btn;
+    }
+
+    _syncDateTriggerButton(btn, isoDate) {
+        if (!btn || !btn._dateLabel)
+            return;
+        if (isoDate) {
+            const badge = formatDueDateBadge(isoDate, formatLocalIsoDate(), 'todo');
+            btn._dateLabel.text = badge.label;
+            btn.add_style_class_name('todo-date-btn-has-date');
+        } else {
+            btn._dateLabel.text = 'Due date';
+            btn.remove_style_class_name('todo-date-btn-has-date');
+        }
     }
 
     _reloadFromDisk() {
@@ -860,6 +1026,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        const prevItem = this._store.items.find(item => item.id === itemId) ?? null;
         const result = moveTodoBetweenCollections({
             sourceCollection: this._activeCollection,
             destCollection,
@@ -880,6 +1047,7 @@ export class TodoIndicator extends PanelMenu.Button {
         }
 
         this._store = result.sourceStore;
+        this._syncMoveChange(this._activeCollection, destCollection, prevItem, result.movedItem);
         this._showMoveFeedbackBanner(destCollection.name);
         this._renderAndFocusMenu();
     }
@@ -954,6 +1122,7 @@ export class TodoIndicator extends PanelMenu.Button {
 
         this._edit.itemId = target.id;
         this._edit.priority = target.priority;
+        this._edit.dueDate = target.dueDate ?? null;
         this._edit.error = null;
         this._render();
         this._edit.entry?.grab_key_focus();
@@ -994,9 +1163,11 @@ export class TodoIndicator extends PanelMenu.Button {
         if (this._edit.itemId === null || !this._edit.entry)
             return;
 
+        const prevItem = this._store.items.find(item => item.id === this._edit.itemId) ?? null;
         const result = updateTodo(this._store, this._edit.itemId, {
             title: this._edit.entry.get_text(),
             priority: this._edit.priority,
+            dueDate: this._edit.dueDate ?? null,
             subtasks: this._edit.draftEditor ? this._edit.draftEditor.getDrafts() : undefined,
         });
         if (!result.ok) {
@@ -1010,6 +1181,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        this._syncItemChange(prevItem, result.item);
         this._clearEditState();
         this._renderAndFocusMenu();
     }
@@ -1032,6 +1204,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        this._syncItemChange(result.deletedItem, null);
         this._undoStack.push({
             item: result.deletedItem,
             groupIndex: result.groupIndex,
@@ -1066,6 +1239,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        this._syncItemChange(null, action.item);
         this._undoStack.pop();
         this._renderAndFocusMenu();
     }
@@ -1100,6 +1274,7 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _addSubtask(todoId, rawTitle) {
+        const prevItem = this._store.items.find(item => item.id === todoId) ?? null;
         const result = addSubtask(this._store, todoId, rawTitle);
         if (!result.ok)
             return;
@@ -1114,6 +1289,8 @@ export class TodoIndicator extends PanelMenu.Button {
         if (!this._commitStore(nextStore, 'Could not add subtask'))
             return;
 
+        const nextItem = nextStore.items.find(item => item.id === todoId) ?? null;
+        this._syncItemChange(prevItem, nextItem);
         this._subtaskUi.addingForTodoId = null;
         this._subtaskUi.editingTodoId = null;
         this._subtaskUi.editingSubtaskId = null;
@@ -1123,10 +1300,12 @@ export class TodoIndicator extends PanelMenu.Button {
 
     _toggleSubtaskDone(todoId, subtaskId) {
         this._clearSubtaskUi();
+        const prevItem = this._store.items.find(item => item.id === todoId) ?? null;
         const result = toggleSubtaskDone(this._store, todoId, subtaskId);
         if (!result.ok)
             return;
-        this._commitStore(result.store, 'Could not update subtask');
+        if (this._commitStore(result.store, 'Could not update subtask'))
+            this._syncItemChange(prevItem, result.item);
         this._renderAndFocusMenu();
     }
 
@@ -1143,22 +1322,26 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _commitEditSubtask(todoId, subtaskId, rawTitle) {
+        const prevItem = this._store.items.find(item => item.id === todoId) ?? null;
         const result = updateSubtask(this._store, todoId, subtaskId, rawTitle);
         this._clearSubtaskUi();
         if (!result.ok) {
             this._renderAndFocusMenu();
             return;
         }
-        this._commitStore(result.store, 'Could not update subtask');
+        if (this._commitStore(result.store, 'Could not update subtask'))
+            this._syncItemChange(prevItem, result.item);
         this._renderAndFocusMenu();
     }
 
     _deleteSubtask(todoId, subtaskId) {
         this._clearSubtaskUi();
+        const prevItem = this._store.items.find(item => item.id === todoId) ?? null;
         const result = deleteSubtask(this._store, todoId, subtaskId);
         if (!result.ok)
             return;
-        this._commitStore(result.store, 'Could not delete subtask');
+        if (this._commitStore(result.store, 'Could not delete subtask'))
+            this._syncItemChange(prevItem, result.item);
         this._renderAndFocusMenu();
     }
 
@@ -1211,12 +1394,17 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        const prevItem = result.item
+            ? (this._store.items.find(item => item.id === result.item.id) ?? null)
+            : null;
         if (!this._commitStore(result.store, 'Could not update task status')) {
             if (hadTransientEditor)
                 this._renderAndFocusMenu();
             return;
         }
 
+        if (result.item)
+            this._syncItemChange(prevItem, result.item);
         this._renderAndFocusMenu();
     }
 
@@ -1462,6 +1650,20 @@ export class TodoIndicator extends PanelMenu.Button {
         this._enableLabelWrap(titleLabel);
         bodyContent.add_child(titleLabel);
 
+        if (item.dueDate) {
+            const badgeInfo = formatDueDateBadge(item.dueDate, formatLocalIsoDate(), item.status);
+            const badgeClasses = ['todo-due-badge'];
+            if (badgeInfo.isOverdue)
+                badgeClasses.push('todo-due-overdue');
+            else if (badgeInfo.isToday)
+                badgeClasses.push('todo-due-today');
+            bodyContent.add_child(new St.Label({
+                text: badgeInfo.label,
+                style_class: badgeClasses.join(' '),
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+
         const bodyBtn = new St.Button({
             style_class: 'todo-card-body',
             child: bodyContent,
@@ -1662,6 +1864,24 @@ export class TodoIndicator extends PanelMenu.Button {
         }
         syncPriorityButtons();
         card.add_child(picker);
+
+        const editDateBtn = this._buildDateTriggerButton(this._edit.dueDate, () => {
+            this._edit.datePicker?.toggle();
+        });
+        this._edit.datePicker = new InlineDatePicker({
+            initialDate: this._edit.dueDate,
+            onSelect: isoDate => {
+                this._edit.dueDate = isoDate;
+                this._syncDateTriggerButton(editDateBtn, isoDate);
+                entry.grab_key_focus();
+            },
+            onClose: () => {
+                if (this._edit.itemId !== null)
+                    entry.grab_key_focus();
+            },
+        });
+        card.add_child(editDateBtn);
+        card.add_child(this._edit.datePicker.actor);
 
         this._edit.draftEditor = buildDraftSubtaskEditor({
             initialDrafts: item.subtasks ?? [],
@@ -1868,8 +2088,16 @@ export class TodoIndicator extends PanelMenu.Button {
         this._groupBoxes = null;
         this._entry?.disconnectObject(this);
         this._entry?.clutter_text?.disconnectObject(this);
+        this._composerDateBtn?.disconnectObject(this);
+        this._composerDateBtn = null;
+        this._composerDatePicker?.destroy();
+        this._composerDatePicker = null;
         this._composerDraftEditor?.destroy();
         this._composerDraftEditor = null;
+        this._settings?.disconnectObject(this);
+        this._settings = null;
+        this._calendarService?.destroy();
+        this._calendarService = null;
         this._bannerBody?.disconnectObject(this);
         this._bannerBody?.clutter_text?.disconnectObject(this);
         this._clearEditState();
