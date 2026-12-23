@@ -1,4 +1,5 @@
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
@@ -14,9 +15,17 @@ import {
     loadRegistry,
     saveRegistryAtomic,
 } from './core/collectionsStorage.js';
+import { EdsCalendarService } from './services/edsCalendar.js';
 
 export default class SimpleTodoPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
+        const settings = this.getSettings();
+        const edsCalendar = new EdsCalendarService();
+        window.connect('close-request', () => {
+            edsCalendar.destroy();
+            return false;
+        });
+
         const registryPath = getDefaultRegistryPath();
         const initialResult = loadRegistry(registryPath);
         let registry = initialResult.registry;
@@ -126,7 +135,12 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
                                 showToast(result.error);
                                 return;
                             }
-                            commitRegistry(result.registry, `Renamed to "${result.collection.name}"`);
+                            if (commitRegistry(result.registry, `Renamed to "${result.collection.name}"`)) {
+                                edsCalendar.renameCalendar(collection.id, result.collection.name).then(res => {
+                                    if (!res.ok)
+                                        showToast(`Could not rename calendar: ${res.error}`);
+                                });
+                            }
                         },
                     });
                 });
@@ -145,10 +159,15 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
                             showToast(result.error);
                             return;
                         }
-                        commitRegistry(
+                        if (commitRegistry(
                             result.registry,
                             `Unlinked "${collection.name}" (files on disk preserved)`
-                        );
+                        )) {
+                            edsCalendar.removeCalendar(collection.id).then(res => {
+                                if (!res.ok)
+                                    showToast(`Could not remove calendar: ${res.error}`);
+                            });
+                        }
                     });
                     row.add_suffix(unlinkBtn);
                 }
@@ -192,8 +211,25 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
             });
         });
 
+        const calendarGroup = new Adw.PreferencesGroup({
+            title: 'Calendar Sync',
+            description: 'One-way sync of dated tasks to per-collection calendars in GNOME Calendar.',
+        });
+        const syncRow = new Adw.SwitchRow({
+            title: 'Sync to GNOME Calendar',
+            subtitle: 'Creates separate colored calendars named "To-Do: <Collection>" when tasks have due dates.',
+        });
+        settings.bind(
+            'calendar-sync-enabled',
+            syncRow,
+            'active',
+            Gio.SettingsBindFlags.DEFAULT
+        );
+        calendarGroup.add(syncRow);
+
         renderRows();
         page.add(group);
+        page.add(calendarGroup);
         window.add(page);
     }
 }

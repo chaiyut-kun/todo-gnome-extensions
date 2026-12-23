@@ -21,17 +21,19 @@ export default class SimpleTodoExtension extends Extension {
         const storePath = getCollectionStorePath(activeCollection);
         const initialLoadResult = loadStore(storePath);
 
+        this._settings = this.getSettings();
+
         this._indicator = new TodoIndicator({
             initialRegistryResult,
             registryPath,
             initialLoadResult,
             storePath,
+            settings: this._settings,
             extensionPath: this.path,
             onOpenPreferences: () => this.openPreferences(),
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
 
-        this._settings = this.getSettings();
         Main.wm.addKeybinding(
             'toggle-todo-menu',
             this._settings,
