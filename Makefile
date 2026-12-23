@@ -30,6 +30,7 @@ package:
 	@gnome-extensions pack extension \
 		--extra-source=core \
 		--extra-source=ui \
+		--extra-source=icons \
 		--schema=schemas/org.gnome.shell.extensions.simple-todo.gschema.xml \
 		--out-dir=$(DIST_DIR) \
 		--force

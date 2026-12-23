@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
@@ -72,12 +73,19 @@ export class TodoIndicator extends PanelMenu.Button {
         registryPath,
         initialLoadResult,
         storePath,
+        extensionPath = null,
         onOpenPreferences = null,
     }) {
         super(0.0, 'To-Do', false);
 
+        const iconPath = extensionPath
+            ? GLib.build_filenamev([extensionPath, 'icons', 'simple-todo-symbolic.png'])
+            : null;
+        const hasCustomIcon = iconPath && GLib.file_test(iconPath, GLib.FileTest.EXISTS);
         const icon = new St.Icon({
-            icon_name: 'checkbox-checked-symbolic',
+            ...(hasCustomIcon
+                ? { gicon: Gio.icon_new_for_string(iconPath) }
+                : { icon_name: 'checkbox-checked-symbolic' }),
             style_class: 'system-status-icon',
         });
         this.add_child(icon);
