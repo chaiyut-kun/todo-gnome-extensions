@@ -9,6 +9,7 @@ const SUITE_FILES = [
     './storage.test.js',
     './collectionsModel.test.js',
     './collectionsStorage.test.js',
+    './dateUtils.test.js',
 ];
 
 /**
