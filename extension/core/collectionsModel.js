@@ -243,3 +243,27 @@ export function getActiveCollection(registry) {
 
     return collections[0] ?? null;
 }
+
+/**
+ * Return the id of the next (direction >= 0) or previous (direction < 0)
+ * collection in registry order, wrapping around. Returns null when fewer than
+ * two collections exist.
+ * @param {object} registry
+ * @param {number} [direction=1]
+ * @returns {string | null}
+ */
+export function getAdjacentCollectionId(registry, direction = 1) {
+    const collections = Array.isArray(registry?.collections) ? registry.collections : [];
+    if (collections.length <= 1)
+        return null;
+
+    const active = getActiveCollection(registry);
+    const currentIndex = active
+        ? collections.findIndex(entry => entry?.id === active.id)
+        : 0;
+    const baseIndex = currentIndex >= 0 ? currentIndex : 0;
+    const step = direction >= 0 ? 1 : -1;
+    const nextIndex = (baseIndex + step + collections.length) % collections.length;
+
+    return collections[nextIndex]?.id ?? null;
+}

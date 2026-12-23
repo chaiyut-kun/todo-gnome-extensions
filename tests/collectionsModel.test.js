@@ -13,6 +13,7 @@ import {
     setActiveCollection,
     setPickerViewMode,
     getActiveCollection,
+    getAdjacentCollectionId,
 } from '../extension/core/collectionsModel.js';
 
 function withCollection(registry, folderPath, name = 'Work') {
@@ -230,4 +231,50 @@ test('getActiveCollection returns active collection or falls back to default', (
     const defaultOnly = getActiveCollection(createDefaultRegistry('/data/simple-todo'));
     assertEqual(defaultOnly.id, 'default');
     assertEqual(defaultOnly.name, 'Personal');
+});
+
+test('getAdjacentCollectionId cycles with wrap-around, includes missing folders, and ignores single-collection registries', () => {
+    assertEqual(getAdjacentCollectionId(null, 1), null);
+    assertEqual(getAdjacentCollectionId({ collections: [] }, -1), null);
+
+    const single = createDefaultRegistry('/data/simple-todo');
+    assertEqual(getAdjacentCollectionId(single, 1), null);
+    assertEqual(getAdjacentCollectionId(single, -1), null);
+
+    const addedWork = withCollection(single, '/nonexistent/work', 'Work');
+    const addedArchive = withCollection(addedWork.registry, '/nonexistent/archive', 'Archive');
+    const regA = addedArchive.registry;
+    const idA = 'default';
+    const idB = addedWork.collection.id;
+    const idC = addedArchive.collection.id;
+
+    // Active A
+    assertEqual(getAdjacentCollectionId(regA, 1), idB);
+    assertEqual(getAdjacentCollectionId(regA, -1), idC);
+
+    // Active B
+    const regB = setActiveCollection(regA, idB).registry;
+    assertEqual(getAdjacentCollectionId(regB, 1), idC);
+    assertEqual(getAdjacentCollectionId(regB, -1), idA);
+
+    // Active C
+    const regC = setActiveCollection(regA, idC).registry;
+    assertEqual(getAdjacentCollectionId(regC, 1), idA);
+    assertEqual(getAdjacentCollectionId(regC, -1), idB);
+
+    // Full forward cycle of 3 returns to start
+    let cur = regA;
+    for (let i = 0; i < 3; i++) {
+        const nextId = getAdjacentCollectionId(cur, 1);
+        cur = setActiveCollection(cur, nextId).registry;
+    }
+    assertEqual(cur.activeCollectionId, idA);
+
+    // Stale activeCollectionId falls back to default (index 0)
+    const stale = { ...regA, activeCollectionId: 'deleted-id' };
+    assertEqual(getAdjacentCollectionId(stale, 1), idB);
+    assertEqual(getAdjacentCollectionId(stale, -1), idC);
+
+    // Input registry not mutated
+    assertEqual(regA.activeCollectionId, idA);
 });
