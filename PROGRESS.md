@@ -5,7 +5,7 @@
 ## Now
 - **Slice:** `006-move-to-collection` — Move TodoItem to Another Collection
 - **Branch:** `006-move-to-collection` (branched from `005-folder-collections`)
-- **Step:** Ready for Gate 3 (code-review + PR)
+- **Step:** Gate 3 Approved — push branch และเปิด PR บน GitHub
 - **Task:** —
 - **Blocked / รอ decision:** —
 
@@ -24,7 +24,7 @@
 | 003-status-move | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | ⬜ |
+| 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 007-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
@@ -58,3 +58,4 @@
 - 2026-12-22 — Gate 1 Approved + `/speckit-plan` Slice `006-move-to-collection`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/move-to-collection-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
 - 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `006-move-to-collection`: แตกงาน 5 Tasks ลง [impl-plan.md](specs/006-move-to-collection/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–5 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 10/10 FRs (0 Critical issues) — รอ Gate 2
 - 2026-12-22 — Gate 2 Approved + Implement Tasks 1–5 (`f5fe1cb`, `b0e7311`, `8706551`, `89cf767`): `opencode` คืน `Error: API key expired.` จึงดึง Task 1–2 กลับมาทำใน Antigravity (TDD `prepareMoveToStore` + `moveTodoBetweenCollections`), เพิ่ม `MoveTargetPicker` + `TodoIndicator` integration, `make check` 95/95 PASS, และ `make proof SCENARIO=006_move_to_collection` PASS (5 keyframes + `proof.mp4`) — พร้อม Gate 3
+- 2026-12-23 — Custom Panel Indicator icon (`5beb8dd`) + `/code-review` + fixes (`38e9e2d`: FR-001/002 `_renderAndFocusMenu()`, FR-009 rollback warning, FR-010 info banner & timer cleanup, `_reloadRegistry`/`_hideMainViewActors`, UI proof Back/close tests), `make check` 95/95 PASS, `make proof SCENARIO=006_move_to_collection` PASS — Gate 3 Approved
