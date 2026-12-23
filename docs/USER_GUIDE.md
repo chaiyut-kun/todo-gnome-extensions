@@ -121,6 +121,10 @@ Each task supports a single-level checklist of **Subtasks**.
 | `Super+K` | Global | Toggle Todo Popover |
 | `n` | Popover open (no text focus) | Open new task composer |
 | `Ctrl+Z` | Popover open (no text focus) | Undo last deleted task |
+| `Ctrl+O` | Popover open (no editor/move/drag) | Toggle Collection Picker (focuses active collection) |
+| `Ctrl+Tab` / `Ctrl+PageDown` | Popover open (no editor/move/drag) | Switch to next Collection (wraps around) |
+| `Ctrl+Shift+Tab` / `Ctrl+PageUp` | Popover open (no editor/move/drag) | Switch to previous Collection (wraps around) |
+| Arrow keys + `Enter` | Collection Picker open | Navigate cards and select focused Collection |
 | `Enter` | Composer / inline edit / subtask entry | Save |
 | `Esc` | Any editor / popover | Cancel innermost editor, or close popover |
 | Left-click | Overview bar counter | Smooth-scroll to StatusGroup |

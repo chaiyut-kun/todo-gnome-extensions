@@ -804,6 +804,16 @@
     spacing: 6px;
 }
 
+.todo-shortcut-tooltip {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background-color: rgba(24, 24, 27, 0.96);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #e4e2dc;
+    font-size: 11px;
+    font-weight: 500;
+}
+
 .todo-picker {
     padding-bottom: 6px;
 }

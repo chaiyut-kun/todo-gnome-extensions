@@ -118,6 +118,8 @@ For all installation methods, upgrading, uninstalling, and troubleshooting, see 
 | Save composer / inline edit | `Enter` |
 | Cancel current editor / close popover | `Esc` |
 | Undo last deleted task | `Ctrl+Z` (or click **Undo** bar) |
+| Toggle Collection Picker | `Ctrl+O` (use arrow keys + `Enter` to select) |
+| Next / previous Collection | `Ctrl+Tab` or `Ctrl+PageDown` / `Ctrl+Shift+Tab` or `Ctrl+PageUp` |
 | Toggle Done ↔ In Progress | Click task checkbox |
 | Quick-toggle In Progress ↔ To Do | `Shift + Right-Click` on a task |
 | Copy task title to clipboard | `Alt + Right-Click` on a task |

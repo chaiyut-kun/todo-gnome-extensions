@@ -5,6 +5,7 @@ import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -31,6 +32,7 @@ import {
 } from '../core/todoModel.js';
 import {
     getActiveCollection,
+    getAdjacentCollectionId,
     setActiveCollection,
     setPickerViewMode,
 } from '../core/collectionsModel.js';
@@ -231,10 +233,23 @@ export class TodoIndicator extends PanelMenu.Button {
             style_class: 'todo-header-collection-btn',
             can_focus: true,
             y_align: Clutter.ActorAlign.CENTER,
-            accessible_name: 'Collections',
+            accessible_name: 'Collections (Ctrl+O) · Switch (Ctrl+Tab / Ctrl+Shift+Tab)',
             child: collectionBtnContent,
         });
-        this._collectionBtn.connectObject('clicked', () => this._togglePicker(), this);
+        this._collectionBtn.connectObject(
+            'clicked',
+            () => this._togglePicker(),
+            'notify::hover',
+            () => this._updateCollectionTooltip(),
+            this
+        );
+        this._collectionTooltip = new St.Label({
+            text: 'Collections (Ctrl+O) · Switch (Ctrl+Tab / Ctrl+Shift+Tab)',
+            style_class: 'todo-shortcut-tooltip',
+            visible: false,
+            reactive: false,
+        });
+        Main.uiGroup.add_child(this._collectionTooltip);
         header.add_child(this._collectionBtn);
 
         this._totalLabel = new St.Label({
@@ -511,6 +526,7 @@ export class TodoIndicator extends PanelMenu.Button {
                 }
                 this._pickerOpen = false;
                 this._moveTargetItemId = null;
+                this._hideCollectionTooltip();
                 this._stopScrollAnimation();
                 this._clearCopyFeedback();
                 this._clearMoveFeedbackTimer();
@@ -642,6 +658,49 @@ export class TodoIndicator extends PanelMenu.Button {
             Clutter.ModifierType.MOD1_MASK |
             Clutter.ModifierType.SUPER_MASK
         )) === Clutter.ModifierType.CONTROL_MASK;
+
+        const isCtrlShiftOnly = (mods & (
+            Clutter.ModifierType.CONTROL_MASK |
+            Clutter.ModifierType.SHIFT_MASK |
+            Clutter.ModifierType.MOD1_MASK |
+            Clutter.ModifierType.SUPER_MASK
+        )) === (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.SHIFT_MASK);
+
+        const isCtrlNoAltSuper = (mods & (
+            Clutter.ModifierType.CONTROL_MASK |
+            Clutter.ModifierType.MOD1_MASK |
+            Clutter.ModifierType.SUPER_MASK
+        )) === Clutter.ModifierType.CONTROL_MASK;
+
+        const isBlockedForCollectionShortcut =
+            this._moveTargetItemId !== null ||
+            this._composerOpen ||
+            this._edit.itemId !== null ||
+            hasSubtaskInput ||
+            isTextFocus;
+
+        if (!isBlockedForCollectionShortcut) {
+            if (isCtrlOnly && (symbol === Clutter.KEY_o || symbol === Clutter.KEY_O)) {
+                this._togglePicker();
+                return Clutter.EVENT_STOP;
+            }
+            if (isCtrlOnly && (
+                symbol === Clutter.KEY_Tab ||
+                symbol === Clutter.KEY_Page_Down ||
+                symbol === Clutter.KEY_KP_Page_Down
+            )) {
+                this._cycleCollection(1);
+                return Clutter.EVENT_STOP;
+            }
+            if (
+                (isCtrlShiftOnly && symbol === Clutter.KEY_Tab) ||
+                (isCtrlNoAltSuper && symbol === Clutter.KEY_ISO_Left_Tab) ||
+                (isCtrlOnly && (symbol === Clutter.KEY_Page_Up || symbol === Clutter.KEY_KP_Page_Up))
+            ) {
+                this._cycleCollection(-1);
+                return Clutter.EVENT_STOP;
+            }
+        }
 
         if (this._pickerOpen)
             return Clutter.EVENT_PROPAGATE;
@@ -970,7 +1029,36 @@ export class TodoIndicator extends PanelMenu.Button {
         this._reloadRegistry();
         this._pickerOpen = true;
         this._render();
-        this._picker.focusFirst();
+        this._picker.focusActive(this._activeCollection?.id);
+    }
+
+    _cycleCollection(direction) {
+        this._reloadRegistry();
+        const targetId = getAdjacentCollectionId(this._registry, direction);
+        if (!targetId)
+            return;
+        this._selectCollection(targetId);
+    }
+
+    _updateCollectionTooltip() {
+        if (!this._collectionTooltip || !this._collectionBtn)
+            return;
+        if (!this._collectionBtn.hover || !this.menu.isOpen) {
+            this._collectionTooltip.visible = false;
+            return;
+        }
+        const [x, y] = this._collectionBtn.get_transformed_position();
+        const [, height] = this._collectionBtn.get_transformed_size();
+        const [tipWidth] = this._collectionTooltip.get_preferred_width(-1);
+        const stageWidth = global.stage.width;
+        const clampedX = Math.max(6, Math.min(x, stageWidth - tipWidth - 6));
+        this._collectionTooltip.set_position(Math.round(clampedX), Math.round(y + height + 6));
+        this._collectionTooltip.visible = true;
+    }
+
+    _hideCollectionTooltip() {
+        if (this._collectionTooltip)
+            this._collectionTooltip.visible = false;
     }
 
     _closePicker() {
@@ -2121,6 +2209,10 @@ export class TodoIndicator extends PanelMenu.Button {
         this._composerDatePicker = null;
         this._composerDraftEditor?.destroy();
         this._composerDraftEditor = null;
+        this._collectionBtn?.disconnectObject(this);
+        this._collectionBtn = null;
+        this._collectionTooltip?.destroy();
+        this._collectionTooltip = null;
         this._settings?.disconnectObject(this);
         this._settings = null;
         this._calendarService?.destroy();
