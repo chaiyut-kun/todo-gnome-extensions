@@ -25,7 +25,7 @@
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | | | |
+| 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | |
 | 008-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
