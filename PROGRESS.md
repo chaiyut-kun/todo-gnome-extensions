@@ -6,7 +6,7 @@
 - **Slice:** `007-due-date-calendar-sync` — Due Date & GNOME Calendar Sync
 - **Branch:** `007-due-date-calendar-sync` (branched from `006-move-to-collection`)
 - **Step:** Gate 2 Approved — กำลัง implement Tasks 1–3 (`opencode`) และ Tasks 4–7 (Antigravity)
-- **Task:** Task 1 (`extension/core/dateUtils.js`)
+- **Task:** Task 2 (`todoModel.js` dueDate) via `opencode/muse-ember-1.1-free`
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -63,3 +63,4 @@
 - 2026-12-23 — Push `006-move-to-collection`, แตก branch `007-due-date-calendar-sync`, จบ `/grill-me` (Q1–Q10) + `/speckit-specify`: สร้าง [spec.md](specs/007-due-date-calendar-sync/spec.md) และ [requirements.md](specs/007-due-date-calendar-sync/checklists/requirements.md) (15 FRs, 6 SCs, 0 `[NEEDS CLARIFICATION]`) — รอ Gate 1 Approve
 - 2026-12-23 — Gate 1 Approved + `/speckit-plan` Slice `007-due-date-calendar-sync`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/calendar-sync-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
 - 2026-12-23 — `writing-plans` + `/speckit-analyze` Slice `007-due-date-calendar-sync`: แตกงาน 7 Tasks ลง [impl-plan.md](specs/007-due-date-calendar-sync/impl-plan.md) (Tasks 1–3 `[AI · opencode]`, Tasks 4–7 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 15/15 FRs (0 Critical issues) — รอ Gate 2
+- 2026-12-23 — Task 1 (`dateUtils.js`): `opencode` default (`subquadratic/subq-savant-1.5`) คืน `API key expired.` จึงทำ Task 1 ใน Antigravity (TDD 7 tests, `make check` 102/102 PASS) แล้วสลับ `opencode` ไปใช้ `opencode/muse-ember-1.1-free` สำหรับ Tasks 2–3
