@@ -22,6 +22,8 @@ export class CollectionPicker extends St.BoxLayout {
         this._onSelectCollection = onSelectCollection;
         this._onChangeViewMode = onChangeViewMode;
         this._onManageCollections = onManageCollections;
+        this._cardButtons = [];
+        this._viewMode = 'list';
 
         // Picker Toolbar (List / Board toggle + Manage Collections...)
         const toolbar = new St.BoxLayout({
@@ -91,6 +93,7 @@ export class CollectionPicker extends St.BoxLayout {
 
     render(registry) {
         const mode = registry.pickerViewMode === 'board' ? 'board' : 'list';
+        this._viewMode = mode;
         this._listModeBtn.style_class = mode === 'list'
             ? 'todo-picker-mode-btn todo-picker-mode-btn-active'
             : 'todo-picker-mode-btn';
@@ -98,6 +101,7 @@ export class CollectionPicker extends St.BoxLayout {
             ? 'todo-picker-mode-btn todo-picker-mode-btn-active'
             : 'todo-picker-mode-btn';
 
+        this._cardButtons = [];
         this._cardsBox.destroy_all_children();
 
         if (mode === 'board') {
@@ -223,11 +227,60 @@ export class CollectionPicker extends St.BoxLayout {
             accessible_name: `${collection.name} (${collection.folderPath})`,
             child: cardContent,
         });
-        cardBtn.connectObject('clicked', () => {
-            this._onSelectCollection?.(collection.id);
-        }, this);
+        const cardIndex = this._cardButtons.length;
+        this._cardButtons.push({ id: collection.id, button: cardBtn });
+        cardBtn.connectObject(
+            'clicked',
+            () => {
+                this._onSelectCollection?.(collection.id);
+            },
+            'key-press-event',
+            (_actor, event) => this._onCardKeyPress(cardIndex, event),
+            this
+        );
 
         return cardBtn;
+    }
+
+    _onCardKeyPress(index, event) {
+        const symbol = event.get_key_symbol();
+        const count = this._cardButtons.length;
+        if (count === 0)
+            return Clutter.EVENT_PROPAGATE;
+
+        let delta = 0;
+        if (this._viewMode === 'board') {
+            if (symbol === Clutter.KEY_Right)
+                delta = 1;
+            else if (symbol === Clutter.KEY_Left)
+                delta = -1;
+            else if (symbol === Clutter.KEY_Down)
+                delta = 2;
+            else if (symbol === Clutter.KEY_Up)
+                delta = -2;
+            else
+                return Clutter.EVENT_PROPAGATE;
+        } else {
+            if (symbol === Clutter.KEY_Down)
+                delta = 1;
+            else if (symbol === Clutter.KEY_Up)
+                delta = -1;
+            else
+                return Clutter.EVENT_PROPAGATE;
+        }
+
+        const targetIndex = Math.max(0, Math.min(count - 1, index + delta));
+        this._cardButtons[targetIndex]?.button.grab_key_focus();
+        return Clutter.EVENT_STOP;
+    }
+
+    focusActive(activeId) {
+        const match = this._cardButtons.find(entry => entry.id === activeId);
+        if (match) {
+            match.button.grab_key_focus();
+            return;
+        }
+        this.focusFirst();
     }
 
     focusFirst() {
