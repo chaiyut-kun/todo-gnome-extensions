@@ -5,9 +5,9 @@
 ## Now
 - **Slice:** `008-collection-shortcuts` — Keyboard Shortcuts for Switching Collections
 - **Branch:** `008-collection-shortcuts` (branched from `007-due-date-calendar-sync`)
-- **Step:** Gate 2 Approved — กำลัง implement Tasks 1–4
-- **Task:** Task 1 (`getAdjacentCollectionId` TDD)
-- **Blocked / รอ decision:** —
+- **Step:** Tasks 1–4 เสร็จครบ + `make check` (124/124) + `make proof` (6/6 scenes) PASS — พร้อม Gate 3
+- **Task:** รอ Gate 3 (code review + PR)
+- **Blocked / รอ decision:** Gate 3 Approve (`code-review` + PR)
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
@@ -26,7 +26,7 @@
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 008-collection-shortcuts | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | | | |
+| 008-collection-shortcuts | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | |
 | 009-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
@@ -72,3 +72,4 @@
 - 2026-12-23 — `/code-review` + refactor fixes (`84fbc53`): แก้ FR-014 gate `prefs.js` EDS writes ด้วย `calendar-sync-enabled`, FR-013 defer `edsCalendar.destroy()` จนงานใน queue เสร็จหลังปิดหน้าต่าง, outside-click ปิด `InlineDatePicker`, FR-008 `planItemSync` skip no-op payload, และ deduplicate `CALENDAR_SOURCE_UID_PREFIX`/`PRIORITY_LABELS.medium`/`_withClientRetry`/`_dispatchSyncOp`/`parseYearMonth` — `make check` 5/5 (123/123 PASS), รอ approve Gate 3 เพื่อเปิด PR
 - 2026-12-23 — แตก branch `008-collection-shortcuts` จาก `007-due-date-calendar-sync` (007 push ครบแล้วถึง `84fbc53`), Gate 1 Approved + `/speckit-plan`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/collection-shortcuts-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
 - 2026-12-23 — `writing-plans` + `/speckit-analyze` Slice `008-collection-shortcuts`: แตกงาน 4 Tasks ลง [impl-plan.md](specs/008-collection-shortcuts/impl-plan.md) (Task 1 `[AI · opencode]`, Tasks 2–4 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 14/14 FRs (0 Critical issues) — รอ Gate 2
+- 2026-12-23 — Gate 2 Approved + Implement Tasks 1–4 (`4029571`, `336b721`, `6776d68`, + UI proof): TDD `getAdjacentCollectionId`, `CollectionPicker.focusActive` + arrow-key navigation, popover shortcuts (`Ctrl+O`/`Ctrl+Tab`/`Ctrl+Shift+Tab`/`Ctrl+PageDown`/`Ctrl+PageUp`) + floating tooltip + docs, `make check` 124/124 PASS, `make package` OK, `make proof SCENARIO=008_collection_shortcuts` PASS (6/6 scenes, 5 keyframes + `proof.mp4`) — พร้อม Gate 3
