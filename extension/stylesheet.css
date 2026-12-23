@@ -468,6 +468,26 @@
     color: #f2e7a9;
 }
 
+.todo-banner-info {
+    border-color: rgba(87, 227, 137, 0.28);
+    background-color: rgba(87, 227, 137, 0.09);
+    color: #cdecd8;
+}
+
+.todo-banner-info .todo-banner-icon,
+.todo-banner-info .todo-banner-title {
+    color: #57e389;
+}
+
+.todo-banner-info .todo-banner-dismiss {
+    color: #8fd4a8;
+}
+
+.todo-banner-info .todo-banner-dismiss:hover {
+    background-color: rgba(87, 227, 137, 0.16);
+    color: #d6f7e2;
+}
+
 /* Empty State */
 .todo-empty {
     padding: 34px 26px 36px;
