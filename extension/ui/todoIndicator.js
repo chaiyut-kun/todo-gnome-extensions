@@ -125,6 +125,7 @@ export class TodoIndicator extends PanelMenu.Button {
             card: null,
             hint: null,
             draftEditor: null,
+            dateBtn: null,
             datePicker: null,
         };
         this._subtaskUi = {
@@ -550,6 +551,31 @@ export class TodoIndicator extends PanelMenu.Button {
         if (this._drag.handleCapturedEvent(event) === Clutter.EVENT_STOP)
             return Clutter.EVENT_STOP;
 
+        if (event.type() === Clutter.EventType.BUTTON_PRESS) {
+            const target = event.get_source();
+            const isInside = (actor, container) => {
+                for (let cur = actor; cur; cur = cur.get_parent?.()) {
+                    if (cur === container)
+                        return true;
+                }
+                return false;
+            };
+            if (this._edit.itemId !== null && this._edit.datePicker?.isOpen) {
+                if (!isInside(target, this._edit.datePicker.actor) &&
+                    !isInside(target, this._edit.dateBtn)) {
+                    this._edit.datePicker.close();
+                    return Clutter.EVENT_STOP;
+                }
+            } else if (this._composerOpen && this._composerDatePicker?.isOpen) {
+                if (!isInside(target, this._composerDatePicker.actor) &&
+                    !isInside(target, this._composerDateBtn)) {
+                    this._composerDatePicker.close();
+                    return Clutter.EVENT_STOP;
+                }
+            }
+            return Clutter.EVENT_PROPAGATE;
+        }
+
         if (event.type() !== Clutter.EventType.KEY_PRESS)
             return Clutter.EVENT_PROPAGATE;
 
@@ -786,6 +812,7 @@ export class TodoIndicator extends PanelMenu.Button {
         this._edit.card = null;
         this._edit.hint = null;
         this._edit.draftEditor = null;
+        this._edit.dateBtn = null;
         this._edit.datePicker = null;
     }
 
@@ -824,6 +851,18 @@ export class TodoIndicator extends PanelMenu.Button {
         this._updateBanner();
     }
 
+    _dispatchSyncOp(op) {
+        if (!op || !this._calendarService)
+            return;
+        if (op.action === 'upsert') {
+            this._calendarService.upsertEvent(op.collection, op.payload)
+                .then(res => this._reportCalendarSyncFailure(res));
+        } else if (op.action === 'delete') {
+            this._calendarService.deleteEvent(op.collection.id, op.eventUid)
+                .then(res => this._reportCalendarSyncFailure(res));
+        }
+    }
+
     _syncItemChange(prevItem, nextItem) {
         if (!this._calendarService || !this._activeCollection)
             return;
@@ -833,13 +872,7 @@ export class TodoIndicator extends PanelMenu.Button {
             prevItem,
             nextItem,
         });
-        if (plan.action === 'upsert') {
-            this._calendarService.upsertEvent(plan.collection, plan.payload)
-                .then(res => this._reportCalendarSyncFailure(res));
-        } else if (plan.action === 'delete') {
-            this._calendarService.deleteEvent(plan.collection.id, plan.eventUid)
-                .then(res => this._reportCalendarSyncFailure(res));
-        }
+        this._dispatchSyncOp(plan);
     }
 
     _syncMoveChange(sourceCollection, targetCollection, prevItem, movedItem) {
@@ -852,15 +885,8 @@ export class TodoIndicator extends PanelMenu.Button {
             prevItem,
             movedItem,
         });
-        for (const op of ops) {
-            if (op.action === 'delete') {
-                this._calendarService.deleteEvent(op.collection.id, op.eventUid)
-                    .then(res => this._reportCalendarSyncFailure(res));
-            } else if (op.action === 'upsert') {
-                this._calendarService.upsertEvent(op.collection, op.payload)
-                    .then(res => this._reportCalendarSyncFailure(res));
-            }
-        }
+        for (const op of ops)
+            this._dispatchSyncOp(op);
     }
 
     _reconcileActiveCollectionCalendar() {
@@ -1868,6 +1894,7 @@ export class TodoIndicator extends PanelMenu.Button {
         const editDateBtn = this._buildDateTriggerButton(this._edit.dueDate, () => {
             this._edit.datePicker?.toggle();
         });
+        this._edit.dateBtn = editDateBtn;
         this._edit.datePicker = new InlineDatePicker({
             initialDate: this._edit.dueDate,
             onSelect: isoDate => {

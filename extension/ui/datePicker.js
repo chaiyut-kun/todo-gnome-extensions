@@ -9,6 +9,15 @@ import {
 
 const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
+function parseYearMonth(isoDate) {
+    if (!isoDate)
+        return null;
+    const [y, m] = isoDate.split('-').map(Number);
+    if (!Number.isFinite(y) || !Number.isFinite(m))
+        return null;
+    return { year: y, month: m - 1 };
+}
+
 /**
  * Inline collapsible Date Picker (Quick chips + 6x7 Mini Calendar grid).
  * Avoids nested PopupMenu grab conflicts on GNOME Shell 50.
@@ -27,10 +36,9 @@ export class InlineDatePicker {
         this._isOpen = false;
 
         const now = new Date();
-        const seed = this._selectedDate ?? formatLocalIsoDate(now);
-        const [y, m] = seed.split('-').map(Number);
-        this._viewYear = Number.isFinite(y) ? y : now.getFullYear();
-        this._viewMonth = Number.isFinite(m) ? m - 1 : now.getMonth();
+        const parsed = parseYearMonth(this._selectedDate);
+        this._viewYear = parsed ? parsed.year : now.getFullYear();
+        this._viewMonth = parsed ? parsed.month : now.getMonth();
 
         this._actor = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -52,12 +60,10 @@ export class InlineDatePicker {
 
     setDate(isoDate) {
         this._selectedDate = isoDate ?? null;
-        if (this._selectedDate) {
-            const [y, m] = this._selectedDate.split('-').map(Number);
-            if (Number.isFinite(y) && Number.isFinite(m)) {
-                this._viewYear = y;
-                this._viewMonth = m - 1;
-            }
+        const parsed = parseYearMonth(this._selectedDate);
+        if (parsed) {
+            this._viewYear = parsed.year;
+            this._viewMonth = parsed.month;
         }
         if (this._isOpen)
             this._render();
