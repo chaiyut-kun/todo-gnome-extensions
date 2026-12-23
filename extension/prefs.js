@@ -21,7 +21,9 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         const edsCalendar = new EdsCalendarService();
+        let windowClosed = false;
         window.connect('close-request', () => {
+            windowClosed = true;
             edsCalendar.destroy();
             return false;
         });
@@ -51,6 +53,8 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
         let currentRows = [];
 
         const showToast = message => {
+            if (windowClosed)
+                return;
             window.add_toast(new Adw.Toast({ title: message }));
         };
 
@@ -137,7 +141,7 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
                             }
                             if (commitRegistry(result.registry, `Renamed to "${result.collection.name}"`)) {
                                 edsCalendar.renameCalendar(collection.id, result.collection.name).then(res => {
-                                    if (!res.ok)
+                                    if (!windowClosed && !res.ok && !res.cancelled)
                                         showToast(`Could not rename calendar: ${res.error}`);
                                 });
                             }
@@ -164,7 +168,7 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
                             `Unlinked "${collection.name}" (files on disk preserved)`
                         )) {
                             edsCalendar.removeCalendar(collection.id).then(res => {
-                                if (!res.ok)
+                                if (!windowClosed && !res.ok && !res.cancelled)
                                     showToast(`Could not remove calendar: ${res.error}`);
                             });
                         }

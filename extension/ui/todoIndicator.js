@@ -815,7 +815,7 @@ export class TodoIndicator extends PanelMenu.Button {
     }
 
     _reportCalendarSyncFailure(res) {
-        if (!res || res.ok)
+        if (!res || res.ok || res.cancelled || !this._calendarService)
             return;
         this._banner = {
             title: 'Calendar sync unavailable',
