@@ -1,4 +1,5 @@
 import GLib from 'gi://GLib';
+import { isValidDueDate } from './dateUtils.js';
 
 export const STATUS_ORDER = ['todo', 'in_progress', 'done'];
 export const STATUS_LABELS = {
@@ -30,6 +31,7 @@ const NOT_FOUND_ERROR = 'Todo item not found';
 const SUBTASK_NOT_FOUND_ERROR = 'Subtask not found';
 const DUPLICATE_ID_ERROR = 'Todo item already exists';
 const INVALID_SUBTASKS_ERROR = 'Invalid subtasks';
+const INVALID_DUE_DATE_ERROR = 'Invalid due date';
 const ISO_DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 export function isPlainObject(value) {
@@ -81,6 +83,8 @@ export function validateTodoItem(item, index) {
         return `Item at index ${index} has invalid priority: ${item.priority}`;
     if (!isValidIsoDateTime(item.createdAt))
         return `Item at index ${index} must have a valid ISO-8601 createdAt`;
+    if (item.dueDate !== undefined && !isValidDueDate(item.dueDate))
+        return `Item at index ${index} must have a valid dueDate`;
     if (item.subtasks !== undefined) {
         if (!Array.isArray(item.subtasks))
             return `Item at index ${index} subtasks must be an array`;
@@ -106,6 +110,7 @@ export function validateTodoItem(item, index) {
  * @property {'todo'|'in_progress'|'done'} status
  * @property {'low'|'medium'|'high'} priority
  * @property {string} createdAt ISO-8601 UTC string
+ * @property {string} [dueDate] Optional YYYY-MM-DD calendar date; omitted when unset
  */
 
 /**
@@ -157,7 +162,7 @@ function normalizeSubtasksInput(rawSubtasks, idGenerator) {
 /**
  * Create a normalised TodoItem.
  * @param {string} rawTitle
- * @param {{ idGenerator?: () => string, now?: () => string, subtasks?: Array<string | { id?: string, title: string, done?: boolean }> }} [deps]
+ * @param {{ idGenerator?: () => string, now?: () => string, dueDate?: string | null, subtasks?: Array<string | { id?: string, title: string, done?: boolean }> }} [deps]
  * @returns {TodoItem}
  */
 export function createTodoItem(rawTitle, deps = {}) {
@@ -175,12 +180,20 @@ export function createTodoItem(rawTitle, deps = {}) {
         ? normalizeSubtasksInput(deps.subtasks, idGenerator)
         : [];
 
+    let dueDate;
+    if (deps.dueDate !== undefined && deps.dueDate !== null && deps.dueDate !== '') {
+        if (!isValidDueDate(deps.dueDate))
+            throw new Error(INVALID_DUE_DATE_ERROR);
+        dueDate = deps.dueDate;
+    }
+
     return {
         id,
         title,
         status: DEFAULT_STATUS,
         priority: DEFAULT_PRIORITY,
         createdAt: now(),
+        ...(dueDate !== undefined ? { dueDate } : {}),
         subtasks,
         expanded: false,
     };
@@ -190,10 +203,10 @@ export function createTodoItem(rawTitle, deps = {}) {
  * Pure function: returns a new store with the item prepended (newest first).
  * @param {TodoStore} store
  * @param {string} rawTitle
- * @param {{ idGenerator?: () => string, now?: () => string }} [deps]
+ * @param {{ idGenerator?: () => string, now?: () => string, dueDate?: string | null }} [deps]
  * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
  */
-export function addTodo(store, rawTitle, deps) {
+export function addTodo(store, rawTitle, deps = {}) {
     let item;
     try {
         item = createTodoItem(rawTitle, deps);
@@ -210,10 +223,10 @@ export function addTodo(store, rawTitle, deps) {
 
 /**
  * Pure function: returns a new store with the item updated in place.
- * Supports `title`, `priority`, and `subtasks`; applies Auto-Done when `subtasks` changes.
+ * Supports `title`, `priority`, `dueDate`, and `subtasks`; applies Auto-Done when `subtasks` changes.
  * @param {TodoStore} store
  * @param {string} id
- * @param {{ title?: string, priority?: 'low'|'medium'|'high', subtasks?: Array<string | { id?: string, title: string, done?: boolean }> }} changes
+ * @param {{ title?: string, priority?: 'low'|'medium'|'high', dueDate?: string | null, subtasks?: Array<string | { id?: string, title: string, done?: boolean }> }} changes
  * @param {{ idGenerator?: () => string }} [deps]
  * @returns {{ ok: true, store: TodoStore, item: TodoItem } | { ok: false, error: string }}
  */
@@ -238,6 +251,16 @@ export function updateTodo(store, id, changes, deps = {}) {
         if (typeof changes.priority !== 'string' || !PRIORITIES.includes(changes.priority))
             return { ok: false, error: INVALID_PRIORITY_ERROR };
         updatedItem.priority = changes.priority;
+    }
+
+    if (changes.dueDate !== undefined) {
+        if (changes.dueDate === null || changes.dueDate === '') {
+            delete updatedItem.dueDate;
+        } else if (!isValidDueDate(changes.dueDate)) {
+            return { ok: false, error: INVALID_DUE_DATE_ERROR };
+        } else {
+            updatedItem.dueDate = changes.dueDate;
+        }
     }
 
     if (changes.subtasks !== undefined) {
@@ -712,6 +735,9 @@ export function prepareMoveToStore(sourceStore, destStore, itemId, deps = {}) {
             ? { subtasks: original.subtasks.map(sub => ({ ...sub })) }
             : {}),
     };
+    // Spread above preserves dueDate when present; drop the key when unset so JSON stays clean.
+    if (cloned.dueDate === undefined)
+        delete cloned.dueDate;
 
     const destItems = Array.isArray(destStore?.items) ? destStore.items : [];
     const existingIds = new Set(destItems.map(entry => entry.id));
