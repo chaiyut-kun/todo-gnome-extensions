@@ -6,5 +6,10 @@
       <default>['&lt;Super&gt;k']</default>
       <summary>Toggle Simple To-Do menu</summary>
     </key>
+    <key name="calendar-sync-enabled" type="b">
+      <default>true</default>
+      <summary>Sync dated tasks to GNOME Calendar</summary>
+      <description>One-way sync of dated non-Done TodoItems to per-Collection calendars in GNOME Calendar.</description>
+    </key>
   </schema>
 </schemalist>
