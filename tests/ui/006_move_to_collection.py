@@ -163,6 +163,36 @@ def run(ctx):
     still_there = find_actor(ctx, "a => a.text === 'Move me to Work' && a.visible")
     assert still_there is not None, "Task must remain in Personal after Esc cancel"
 
+    # Scene 3b: Back button cancels cleanly
+    move_card = find_actor(
+        ctx,
+        "a => a.has_style_class_name && a.has_style_class_name('todo-card') && a.visible && globalThis.__proofWalk(a, c => c.text === 'Move me to Work').length > 0",
+    )
+    ctx.ptr_move(move_card["cx"], move_card["cy"])
+    time.sleep(0.2)
+    move_btn = find_actor(ctx, "a => a.accessible_name === 'Move to collection' && a.reactive")
+    ctx.click_at(move_btn["cx"], move_btn["cy"], settle=0.25)
+    back_btn = find_actor(ctx, "a => a.has_style_class_name && a.has_style_class_name('todo-move-picker-back') && a.visible")
+    assert back_btn is not None, "Expected Back button in MoveTargetPicker"
+    ctx.click_at(back_btn["cx"], back_btn["cy"], settle=0.25)
+    picker_after_back = find_actor(ctx, "a => a.has_style_class_name && a.has_style_class_name('todo-move-picker') && a.visible")
+    assert picker_after_back is None, "Expected Back button to close MoveTargetPicker"
+
+    # Scene 3c: Closing popover mid-move resets to task list on reopen
+    move_card = find_actor(
+        ctx,
+        "a => a.has_style_class_name && a.has_style_class_name('todo-card') && a.visible && globalThis.__proofWalk(a, c => c.text === 'Move me to Work').length > 0",
+    )
+    ctx.ptr_move(move_card["cx"], move_card["cy"])
+    time.sleep(0.2)
+    move_btn = find_actor(ctx, "a => a.accessible_name === 'Move to collection' && a.reactive")
+    ctx.click_at(move_btn["cx"], move_btn["cy"], settle=0.25)
+    ctx.eval_json("Main.panel.statusArea['simple-todo@chaiyut-kun'].menu.close(); return true;")
+    time.sleep(0.2)
+    ctx.open_popover()
+    picker_after_reopen = find_actor(ctx, "a => a.has_style_class_name && a.has_style_class_name('todo-move-picker') && a.visible")
+    assert picker_after_reopen is None, "Expected popover reopen to reset to task list"
+
     # Scene 4: Reopen Move -> select Work Project
     move_card = find_actor(
         ctx,

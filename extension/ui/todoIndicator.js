@@ -293,12 +293,13 @@ export class TodoIndicator extends PanelMenu.Button {
             style_class: 'todo-banner',
             visible: false,
         });
-        this._bannerBox.add_child(new St.Icon({
+        this._bannerIcon = new St.Icon({
             icon_name: 'dialog-warning-symbolic',
             icon_size: 16,
             style_class: 'todo-banner-icon',
             y_align: Clutter.ActorAlign.START,
-        }));
+        });
+        this._bannerBox.add_child(this._bannerIcon);
         const bannerTextCol = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
@@ -323,6 +324,7 @@ export class TodoIndicator extends PanelMenu.Button {
             y_align: Clutter.ActorAlign.START,
         });
         this._dismissBtn.connectObject('clicked', () => {
+            this._clearMoveFeedbackTimer();
             this._banner = null;
             this._updateBanner();
         }, this);
@@ -692,6 +694,9 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
 
+        const isInfo = this._banner.variant === 'info';
+        this._bannerBox.style_class = isInfo ? 'todo-banner todo-banner-info' : 'todo-banner';
+        this._bannerIcon.icon_name = isInfo ? 'object-select-symbolic' : 'dialog-warning-symbolic';
         this._bannerTitle.text = this._banner.title;
         this._bannerBody.text = this._banner.body ?? '';
         this._bannerBody.visible = Boolean(this._banner.body);
@@ -756,6 +761,13 @@ export class TodoIndicator extends PanelMenu.Button {
         this._render();
     }
 
+    _reloadRegistry() {
+        const registryResult = loadRegistry(this._registryPath);
+        this._registry = registryResult.registry;
+        this._isRegistryCorrupt = !registryResult.ok;
+        return registryResult;
+    }
+
     _togglePicker() {
         this._moveTargetItemId = null;
         if (this._pickerOpen) {
@@ -763,9 +775,7 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         }
         this._dismissTransientEditors();
-        const registryResult = loadRegistry(this._registryPath);
-        this._registry = registryResult.registry;
-        this._isRegistryCorrupt = !registryResult.ok;
+        this._reloadRegistry();
         this._pickerOpen = true;
         this._render();
         this._picker.focusFirst();
@@ -784,11 +794,11 @@ export class TodoIndicator extends PanelMenu.Button {
             return;
         this._dismissTransientEditors();
         this._clearMoveFeedbackTimer();
-        const registryResult = loadRegistry(this._registryPath);
-        this._registry = registryResult.registry;
-        this._isRegistryCorrupt = !registryResult.ok;
-        if ((this._registry?.collections?.length ?? 0) <= 1)
+        this._reloadRegistry();
+        if ((this._registry?.collections?.length ?? 0) <= 1) {
+            this._renderAndFocusMenu();
             return;
+        }
 
         this._pickerOpen = false;
         this._moveTargetItemId = itemId;
@@ -818,6 +828,7 @@ export class TodoIndicator extends PanelMenu.Button {
     _showMoveFeedbackBanner(destName) {
         this._clearMoveFeedbackTimer();
         this._banner = {
+            variant: 'info',
             title: `Moved to ${destName}`,
             body: '',
         };
@@ -836,9 +847,7 @@ export class TodoIndicator extends PanelMenu.Button {
         if (!itemId)
             return;
 
-        const registryResult = loadRegistry(this._registryPath);
-        this._registry = registryResult.registry;
-        this._isRegistryCorrupt = !registryResult.ok;
+        this._reloadRegistry();
 
         const destCollection = this._registry.collections.find(c => c.id === destCollectionId);
         this._moveTargetItemId = null;
@@ -858,9 +867,13 @@ export class TodoIndicator extends PanelMenu.Button {
             itemId,
         });
         if (!result.ok) {
+            const baseError = result.error || 'Failed to move task.';
+            const body = result.rolledBack === false
+                ? `${baseError} Rollback failed — the task may exist in both collections.`
+                : baseError;
             this._banner = {
                 title: 'Could not move task',
-                body: result.error || 'Failed to move task.',
+                body,
             };
             this._renderAndFocusMenu();
             return;
@@ -1207,6 +1220,15 @@ export class TodoIndicator extends PanelMenu.Button {
         this._renderAndFocusMenu();
     }
 
+    _hideMainViewActors() {
+        this._overview.hide();
+        this._bannerBox.hide();
+        this._scrollView.hide();
+        this._undoBar.hide();
+        this._composerWrap.hide();
+        this._footer.hide();
+    }
+
     _render() {
         this._collectionLabel.text = this._activeCollection.name;
         this._collectionChevron.icon_name = this._pickerOpen
@@ -1220,24 +1242,14 @@ export class TodoIndicator extends PanelMenu.Button {
         this._totalLabel.text = `${counts.total} ${counts.total === 1 ? 'task' : 'tasks'}`;
 
         if (this._moveTargetItemId !== null) {
-            this._overview.hide();
-            this._bannerBox.hide();
-            this._scrollView.hide();
-            this._undoBar.hide();
-            this._composerWrap.hide();
-            this._footer.hide();
+            this._hideMainViewActors();
             this._picker.hide();
             this._moveTargetPicker.show();
             return;
         }
 
         if (this._pickerOpen) {
-            this._overview.hide();
-            this._bannerBox.hide();
-            this._scrollView.hide();
-            this._undoBar.hide();
-            this._composerWrap.hide();
-            this._footer.hide();
+            this._hideMainViewActors();
             this._moveTargetPicker.hide();
             this._picker.show();
             this._picker.render(this._registry);
