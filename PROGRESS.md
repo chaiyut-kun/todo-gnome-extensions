@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** `006-move-to-collection` — Move TodoItem to Another Collection
-- **Branch:** `006-move-to-collection` (branched from `005-folder-collections`)
-- **Step:** Gate 3 Approved — push branch และเปิด PR บน GitHub
-- **Task:** —
+- **Slice:** `007-due-date-calendar-sync` — Due Date & GNOME Calendar Sync
+- **Branch:** `007-due-date-calendar-sync` (branched from `006-move-to-collection`)
+- **Step:** Gate 2 Approved — กำลัง implement Tasks 1–3 (`opencode`) และ Tasks 4–7 (Antigravity)
+- **Task:** Task 1 (`extension/core/dateUtils.js`)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -25,7 +25,8 @@
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 007-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
+| 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | | | |
+| 008-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
 ระดับ: 0 ยังไม่รู้จัก · 1 เคยได้ยิน · 2 ทำได้เมื่อมีคน guide · 3 ทำเองได้ · 4 อธิบายให้คนอื่นได้
@@ -59,3 +60,6 @@
 - 2026-12-22 — `writing-plans` + `/speckit-analyze` Slice `006-move-to-collection`: แตกงาน 5 Tasks ลง [impl-plan.md](specs/006-move-to-collection/impl-plan.md) (Task 1–2 `[AI · opencode]`, Task 3–5 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 10/10 FRs (0 Critical issues) — รอ Gate 2
 - 2026-12-22 — Gate 2 Approved + Implement Tasks 1–5 (`f5fe1cb`, `b0e7311`, `8706551`, `89cf767`): `opencode` คืน `Error: API key expired.` จึงดึง Task 1–2 กลับมาทำใน Antigravity (TDD `prepareMoveToStore` + `moveTodoBetweenCollections`), เพิ่ม `MoveTargetPicker` + `TodoIndicator` integration, `make check` 95/95 PASS, และ `make proof SCENARIO=006_move_to_collection` PASS (5 keyframes + `proof.mp4`) — พร้อม Gate 3
 - 2026-12-23 — Custom Panel Indicator icon (`5beb8dd`) + `/code-review` + fixes (`38e9e2d`: FR-001/002 `_renderAndFocusMenu()`, FR-009 rollback warning, FR-010 info banner & timer cleanup, `_reloadRegistry`/`_hideMainViewActors`, UI proof Back/close tests), `make check` 95/95 PASS, `make proof SCENARIO=006_move_to_collection` PASS — Gate 3 Approved
+- 2026-12-23 — Push `006-move-to-collection`, แตก branch `007-due-date-calendar-sync`, จบ `/grill-me` (Q1–Q10) + `/speckit-specify`: สร้าง [spec.md](specs/007-due-date-calendar-sync/spec.md) และ [requirements.md](specs/007-due-date-calendar-sync/checklists/requirements.md) (15 FRs, 6 SCs, 0 `[NEEDS CLARIFICATION]`) — รอ Gate 1 Approve
+- 2026-12-23 — Gate 1 Approved + `/speckit-plan` Slice `007-due-date-calendar-sync`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/calendar-sync-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
+- 2026-12-23 — `writing-plans` + `/speckit-analyze` Slice `007-due-date-calendar-sync`: แตกงาน 7 Tasks ลง [impl-plan.md](specs/007-due-date-calendar-sync/impl-plan.md) (Tasks 1–3 `[AI · opencode]`, Tasks 4–7 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 15/15 FRs (0 Critical issues) — รอ Gate 2
