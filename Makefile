@@ -29,6 +29,7 @@ package:
 	@mkdir -p $(DIST_DIR)
 	@gnome-extensions pack extension \
 		--extra-source=core \
+		--extra-source=services \
 		--extra-source=ui \
 		--extra-source=icons \
 		--schema=schemas/org.gnome.shell.extensions.simple-todo.gschema.xml \
