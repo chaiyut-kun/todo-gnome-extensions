@@ -10,6 +10,7 @@ const SUITE_FILES = [
     './collectionsModel.test.js',
     './collectionsStorage.test.js',
     './dateUtils.test.js',
+    './calendarSyncPlan.test.js',
 ];
 
 /**

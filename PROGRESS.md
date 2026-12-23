@@ -5,8 +5,8 @@
 ## Now
 - **Slice:** `007-due-date-calendar-sync` — Due Date & GNOME Calendar Sync
 - **Branch:** `007-due-date-calendar-sync` (branched from `006-move-to-collection`)
-- **Step:** Gate 2 Approved — กำลัง implement Tasks 1–3 (`opencode`) และ Tasks 4–7 (Antigravity)
-- **Task:** Task 3 (`calendarSyncPlan.js`) via `opencode/muse-ember-1.1-free` (Task 2 เสร็จแล้ว)
+- **Step:** Gate 2 Approved — Tasks 1–3 (`opencode`) เสร็จแล้ว กำลัง implement Tasks 4–7 (Antigravity)
+- **Task:** Tasks 4–7 (`edsCalendar.js`, GSettings/Preferences, UI, UI proof) via Antigravity (Tasks 1–3 เสร็จแล้ว)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -65,3 +65,4 @@
 - 2026-12-23 — `writing-plans` + `/speckit-analyze` Slice `007-due-date-calendar-sync`: แตกงาน 7 Tasks ลง [impl-plan.md](specs/007-due-date-calendar-sync/impl-plan.md) (Tasks 1–3 `[AI · opencode]`, Tasks 4–7 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 15/15 FRs (0 Critical issues) — รอ Gate 2
 - 2026-12-23 — Task 1 (`dateUtils.js`): `opencode` default (`subquadratic/subq-savant-1.5`) คืน `API key expired.` จึงทำ Task 1 ใน Antigravity (TDD 7 tests, `make check` 102/102 PASS) แล้วสลับ `opencode` ไปใช้ `opencode/muse-ember-1.1-free` สำหรับ Tasks 2–3
 - 2026-12-23 — Task 2 (`todoModel.js` dueDate): TDD 6 tests (`validateTodoItem`/`addTodo`/`updateTodo` set-update-clear-order/`prepareMoveToStore` preserve-on-collision) ผ่าน + `make check` 108/108 PASS
+- 2026-12-23 — Task 3 (`calendarSyncPlan.js`): TDD 14 tests (palette/UID/`pickDefaultCalendarColor` case-insensitive+deterministic fallback/`shouldSyncItem`/`buildEventPayload` year+leap boundaries/`planItemSync` add-edit-done-reopen-clear-delete-undo/`planMoveSync` id-collision) ผ่าน + `make check` 122/122 PASS
