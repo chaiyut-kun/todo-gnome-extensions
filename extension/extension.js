@@ -26,6 +26,7 @@ export default class SimpleTodoExtension extends Extension {
             registryPath,
             initialLoadResult,
             storePath,
+            extensionPath: this.path,
             onOpenPreferences: () => this.openPreferences(),
         });
         Main.panel.addToStatusArea(this.uuid, this._indicator, 0, 'right');
