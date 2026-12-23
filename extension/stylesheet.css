@@ -985,3 +985,146 @@
 .todo-move-target-row-disabled {
     opacity: 0.55;
 }
+
+/* Slice 007: Due Date Badges & Inline Date Picker */
+.todo-date-btn {
+    margin-top: 6px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 11px;
+}
+
+.todo-date-btn:hover {
+    background-color: rgba(255, 255, 255, 0.11);
+    color: #ffffff;
+}
+
+.todo-date-btn-has-date {
+    border-color: rgba(53, 132, 228, 0.55);
+    background-color: rgba(53, 132, 228, 0.18);
+    color: #99c1f1;
+}
+
+.todo-date-picker {
+    margin-top: 6px;
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(20, 20, 24, 0.92);
+    spacing: 6px;
+}
+
+.todo-date-chips {
+    spacing: 4px;
+}
+
+.todo-date-chip {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background-color: rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 10.5px;
+}
+
+.todo-date-chip:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.todo-date-chip-active {
+    border-color: #3584e4;
+    background-color: rgba(53, 132, 228, 0.35);
+    color: #ffffff;
+}
+
+.todo-date-chip-clear {
+    border-color: rgba(224, 27, 36, 0.45);
+    color: #f66151;
+}
+
+.todo-mini-cal-nav {
+    spacing: 4px;
+}
+
+.todo-mini-cal-nav-btn {
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.todo-mini-cal-nav-btn:hover {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.todo-mini-cal-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #ffffff;
+}
+
+.todo-mini-cal-weekdays {
+    spacing: 2px;
+}
+
+.todo-mini-cal-weekday {
+    font-size: 10px;
+    color: rgba(255, 255, 255, 0.48);
+    padding: 1px 0;
+}
+
+.todo-mini-cal-grid {
+    spacing: 2px;
+}
+
+.todo-mini-cal-row {
+    spacing: 2px;
+}
+
+.todo-mini-cal-day {
+    min-width: 24px;
+    padding: 3px 0;
+    border-radius: 5px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.todo-mini-cal-day:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.todo-mini-cal-day-muted {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+.todo-mini-cal-day-today {
+    border: 1px solid rgba(53, 132, 228, 0.75);
+    font-weight: 700;
+}
+
+.todo-mini-cal-day-selected {
+    background-color: #3584e4;
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.todo-due-badge {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 10.5px;
+    font-weight: 600;
+}
+
+.todo-due-today {
+    background-color: rgba(53, 132, 228, 0.22);
+    color: #99c1f1;
+}
+
+.todo-due-overdue {
+    background-color: rgba(224, 27, 36, 0.22);
+    color: #f66151;
+}
