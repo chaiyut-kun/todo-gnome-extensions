@@ -1,6 +1,7 @@
 import Gio from 'gi://Gio';
 
 import {
+    CALENDAR_SOURCE_UID_PREFIX,
     buildEventPayload,
     getCalendarDisplayName,
     getCalendarSourceUid,
@@ -207,7 +208,7 @@ export class EdsCalendarService {
         const sources = registry.list_sources(EDataServer.SOURCE_EXTENSION_CALENDAR) ?? [];
         for (const source of sources) {
             const uid = source.get_uid() ?? '';
-            if (!uid.startsWith('simple-todo-cal-'))
+            if (!uid.startsWith(CALENDAR_SOURCE_UID_PREFIX))
                 continue;
             const calExt = source.get_extension(EDataServer.SOURCE_EXTENSION_CALENDAR);
             const color = calExt?.get_color?.();
@@ -248,26 +249,44 @@ export class EdsCalendarService {
         return { client, fromCache: false };
     }
 
-    async _upsertEventInternal(collection, payload, ctx, allowRetry = true) {
-        const source = await this._ensureCollectionCalendar(collection, ctx);
-        const { client, fromCache } = await this._getClient(collection.id, source, ctx.ECal);
-        const component = buildVEventComponent(ctx.ICalGLib, payload);
-        try {
-            try {
-                await modifyEventObject(client, component, ctx.ECal, this._cancellable);
-            } catch (err) {
-                if (!isNotFoundError(err, ctx.ECal))
-                    throw err;
-                await createEventObject(client, component, ctx.ECal, this._cancellable);
-            }
-        } catch (err) {
-            if (!this._destroyed && allowRetry && fromCache) {
-                this._clients.delete(collection.id);
-                await this._upsertEventInternal(collection, payload, ctx, false);
+    async _withClientRetry(collectionId, getSource, runOp) {
+        const attempt = async allowRetry => {
+            const source = await getSource();
+            if (!source) {
+                this._clients.delete(collectionId);
                 return;
             }
-            throw err;
-        }
+            const { client, fromCache } = await this._getClient(collectionId, source, this._lastECal);
+            try {
+                await runOp(client);
+            } catch (err) {
+                if (!this._destroyed && allowRetry && fromCache) {
+                    this._clients.delete(collectionId);
+                    await attempt(false);
+                    return;
+                }
+                throw err;
+            }
+        };
+        await attempt(true);
+    }
+
+    async _upsertEventInternal(collection, payload, ctx) {
+        this._lastECal = ctx.ECal;
+        const component = buildVEventComponent(ctx.ICalGLib, payload);
+        await this._withClientRetry(
+            collection.id,
+            () => this._ensureCollectionCalendar(collection, ctx),
+            async client => {
+                try {
+                    await modifyEventObject(client, component, ctx.ECal, this._cancellable);
+                } catch (err) {
+                    if (!isNotFoundError(err, ctx.ECal))
+                        throw err;
+                    await createEventObject(client, component, ctx.ECal, this._cancellable);
+                }
+            }
+        );
     }
 
     upsertEvent(collection, payload) {
@@ -281,28 +300,20 @@ export class EdsCalendarService {
     deleteEvent(collectionId, eventUid) {
         return this._enqueue(async () => {
             const ctx = await this._ensureRegistry();
+            this._lastECal = ctx.ECal;
             const calUid = getCalendarSourceUid(collectionId);
-            const runDelete = async allowRetry => {
-                const source = ctx.registry.ref_source(calUid);
-                if (!source) {
-                    this._clients.delete(collectionId);
-                    return;
-                }
-                const { client, fromCache } = await this._getClient(collectionId, source, ctx.ECal);
-                try {
-                    await removeEventObject(client, eventUid, ctx.ECal, this._cancellable);
-                } catch (err) {
-                    if (isNotFoundError(err, ctx.ECal))
-                        return;
-                    if (!this._destroyed && allowRetry && fromCache) {
-                        this._clients.delete(collectionId);
-                        await runDelete(false);
-                        return;
+            await this._withClientRetry(
+                collectionId,
+                () => ctx.registry.ref_source(calUid),
+                async client => {
+                    try {
+                        await removeEventObject(client, eventUid, ctx.ECal, this._cancellable);
+                    } catch (err) {
+                        if (!isNotFoundError(err, ctx.ECal))
+                            throw err;
                     }
-                    throw err;
                 }
-            };
-            await runDelete(true);
+            );
             return { ok: true };
         });
     }

@@ -6,7 +6,7 @@ export const COLLECTION_CALENDAR_PALETTE = [
     '#9141ac', '#e01b24', '#1c71d8', '#26a269',
 ];
 
-const DEFAULT_PRIORITY_LABEL = 'Medium';
+export const CALENDAR_SOURCE_UID_PREFIX = 'simple-todo-cal-';
 
 /**
  * Deterministic EDS source UID for a Collection's calendar.
@@ -14,7 +14,7 @@ const DEFAULT_PRIORITY_LABEL = 'Medium';
  * @returns {string}
  */
 export function getCalendarSourceUid(collectionId) {
-    return `simple-todo-cal-${collectionId}`;
+    return `${CALENDAR_SOURCE_UID_PREFIX}${collectionId}`;
 }
 
 /**
@@ -83,7 +83,7 @@ function toCompactDate(isoDate) {
  * @returns {{ uid: string, summary: string, description: string, dtStart: string, dtEnd: string }}
  */
 export function buildEventPayload(item) {
-    const priorityLabel = PRIORITY_LABELS[item.priority] ?? DEFAULT_PRIORITY_LABEL;
+    const priorityLabel = PRIORITY_LABELS[item.priority] ?? PRIORITY_LABELS.medium;
     let description = `Priority: ${priorityLabel}`;
 
     const subtasks = Array.isArray(item.subtasks) ? item.subtasks : [];
@@ -101,10 +101,20 @@ export function buildEventPayload(item) {
     };
 }
 
+function arePayloadsEqual(a, b) {
+    return (
+        a.uid === b.uid &&
+        a.summary === b.summary &&
+        a.description === b.description &&
+        a.dtStart === b.dtStart &&
+        a.dtEnd === b.dtEnd
+    );
+}
+
 /**
  * Pure diff planner: decide which calendar operation follows a TodoItem
- * mutation. Upsert when the next item should be synced; otherwise delete
- * when the previous item was synced; otherwise noop.
+ * mutation. Upsert when the next item should be synced and its payload changed;
+ * otherwise delete when the previous item was synced; otherwise noop.
  * @param {{ syncEnabled: boolean, collection: Object, prevItem?: Object | null, nextItem?: Object | null }} args
  * @returns {{ action: 'upsert' | 'delete' | 'noop', collection?: Object, eventUid?: string, payload?: Object }}
  */
@@ -113,11 +123,14 @@ export function planItemSync({ syncEnabled, collection, prevItem = null, nextIte
         return { action: 'noop' };
 
     if (shouldSyncItem(nextItem)) {
+        const nextPayload = buildEventPayload(nextItem);
+        if (shouldSyncItem(prevItem) && arePayloadsEqual(buildEventPayload(prevItem), nextPayload))
+            return { action: 'noop' };
         return {
             action: 'upsert',
             collection,
             eventUid: getEventUid(nextItem.id),
-            payload: buildEventPayload(nextItem),
+            payload: nextPayload,
         };
     }
 

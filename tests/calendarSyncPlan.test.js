@@ -311,3 +311,12 @@ test('planMoveSync is empty for undated, done, or sync-disabled moves', () => {
         []
     );
 });
+
+test('planItemSync is a noop when synced fields are unchanged (e.g. same-group reorder)', () => {
+    const prevItem = datedItem();
+    const nextItem = datedItem({ updatedAt: '2026-12-24T00:00:00.000Z' });
+    assertDeepEqual(
+        planItemSync({ syncEnabled: true, collection: SOURCE_COLLECTION, prevItem, nextItem }),
+        { action: 'noop' }
+    );
+});

@@ -22,9 +22,26 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
         const settings = this.getSettings();
         const edsCalendar = new EdsCalendarService();
         let windowClosed = false;
+        let pendingCalendarOps = 0;
+        const runCalendarOp = (startOp, errorPrefix) => {
+            if (!settings.get_boolean('calendar-sync-enabled'))
+                return;
+            pendingCalendarOps++;
+            startOp()
+                .then(res => {
+                    if (!windowClosed && !res.ok && !res.cancelled)
+                        showToast(`${errorPrefix}: ${res.error}`);
+                })
+                .finally(() => {
+                    pendingCalendarOps--;
+                    if (windowClosed && pendingCalendarOps === 0)
+                        edsCalendar.destroy();
+                });
+        };
         window.connect('close-request', () => {
             windowClosed = true;
-            edsCalendar.destroy();
+            if (pendingCalendarOps === 0)
+                edsCalendar.destroy();
             return false;
         });
 
@@ -140,10 +157,10 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
                                 return;
                             }
                             if (commitRegistry(result.registry, `Renamed to "${result.collection.name}"`)) {
-                                edsCalendar.renameCalendar(collection.id, result.collection.name).then(res => {
-                                    if (!windowClosed && !res.ok && !res.cancelled)
-                                        showToast(`Could not rename calendar: ${res.error}`);
-                                });
+                                runCalendarOp(
+                                    () => edsCalendar.renameCalendar(collection.id, result.collection.name),
+                                    'Could not rename calendar'
+                                );
                             }
                         },
                     });
@@ -167,10 +184,10 @@ export default class SimpleTodoPreferences extends ExtensionPreferences {
                             result.registry,
                             `Unlinked "${collection.name}" (files on disk preserved)`
                         )) {
-                            edsCalendar.removeCalendar(collection.id).then(res => {
-                                if (!windowClosed && !res.ok && !res.cancelled)
-                                    showToast(`Could not remove calendar: ${res.error}`);
-                            });
+                            runCalendarOp(
+                                () => edsCalendar.removeCalendar(collection.id),
+                                'Could not remove calendar'
+                            );
                         }
                     });
                     row.add_suffix(unlinkBtn);
