@@ -233,7 +233,7 @@ export class TodoIndicator extends PanelMenu.Button {
             style_class: 'todo-header-collection-btn',
             can_focus: true,
             y_align: Clutter.ActorAlign.CENTER,
-            accessible_name: 'Collections (Ctrl+O) · Switch (Ctrl+Tab / Ctrl+Shift+Tab)',
+            accessible_name: 'Collections',
             child: collectionBtnContent,
         });
         this._collectionBtn.connectObject(
@@ -652,27 +652,20 @@ export class TodoIndicator extends PanelMenu.Button {
             this._subtaskUi.editingSubtaskId !== null ||
             isSubtaskEntryFocused;
 
-        const isCtrlOnly = (mods & (
+        const baseMods =
             Clutter.ModifierType.CONTROL_MASK |
-            Clutter.ModifierType.SHIFT_MASK |
             Clutter.ModifierType.MOD1_MASK |
-            Clutter.ModifierType.SUPER_MASK
-        )) === Clutter.ModifierType.CONTROL_MASK;
+            Clutter.ModifierType.SUPER_MASK;
+        const allMods = baseMods | Clutter.ModifierType.SHIFT_MASK;
 
-        const isCtrlShiftOnly = (mods & (
-            Clutter.ModifierType.CONTROL_MASK |
-            Clutter.ModifierType.SHIFT_MASK |
-            Clutter.ModifierType.MOD1_MASK |
-            Clutter.ModifierType.SUPER_MASK
-        )) === (Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.SHIFT_MASK);
-
-        const isCtrlNoAltSuper = (mods & (
-            Clutter.ModifierType.CONTROL_MASK |
-            Clutter.ModifierType.MOD1_MASK |
-            Clutter.ModifierType.SUPER_MASK
-        )) === Clutter.ModifierType.CONTROL_MASK;
+        const isCtrlOnly = (mods & allMods) === Clutter.ModifierType.CONTROL_MASK;
+        const isCtrlShiftOnly = (mods & allMods) === (
+            Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.SHIFT_MASK
+        );
+        const isCtrlNoAltSuper = (mods & baseMods) === Clutter.ModifierType.CONTROL_MASK;
 
         const isBlockedForCollectionShortcut =
+            this._drag.isActive ||
             this._moveTargetItemId !== null ||
             this._composerOpen ||
             this._edit.itemId !== null ||

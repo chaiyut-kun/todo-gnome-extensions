@@ -5,9 +5,9 @@
 ## Now
 - **Slice:** `008-collection-shortcuts` — Keyboard Shortcuts for Switching Collections
 - **Branch:** `008-collection-shortcuts` (branched from `007-due-date-calendar-sync`)
-- **Step:** Tasks 1–4 เสร็จครบ + `make check` (124/124) + `make proof` (6/6 scenes) PASS — พร้อม Gate 3
-- **Task:** รอ Gate 3 (code review + PR)
-- **Blocked / รอ decision:** Gate 3 Approve (`code-review` + PR)
+- **Step:** `/code-review` + fixes เสร็จครบ — พร้อม Gate 3 Approve / push & PR
+- **Task:** รอ push branch `008-collection-shortcuts` หรือเปิด PR
+- **Blocked / รอ decision:** —
 
 ## Project setup
 - [x] git init + docs/WORKFLOW.md + AGENTS.md + ADR 0001
@@ -26,7 +26,7 @@
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 008-collection-shortcuts | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | |
+| 008-collection-shortcuts | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 009-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
@@ -73,3 +73,4 @@
 - 2026-12-23 — แตก branch `008-collection-shortcuts` จาก `007-due-date-calendar-sync` (007 push ครบแล้วถึง `84fbc53`), Gate 1 Approved + `/speckit-plan`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/collection-shortcuts-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
 - 2026-12-23 — `writing-plans` + `/speckit-analyze` Slice `008-collection-shortcuts`: แตกงาน 4 Tasks ลง [impl-plan.md](specs/008-collection-shortcuts/impl-plan.md) (Task 1 `[AI · opencode]`, Tasks 2–4 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 14/14 FRs (0 Critical issues) — รอ Gate 2
 - 2026-12-23 — Gate 2 Approved + Implement Tasks 1–4 (`4029571`, `336b721`, `6776d68`, + UI proof): TDD `getAdjacentCollectionId`, `CollectionPicker.focusActive` + arrow-key navigation, popover shortcuts (`Ctrl+O`/`Ctrl+Tab`/`Ctrl+Shift+Tab`/`Ctrl+PageDown`/`Ctrl+PageUp`) + floating tooltip + docs, `make check` 124/124 PASS, `make package` OK, `make proof SCENARIO=008_collection_shortcuts` PASS (6/6 scenes, 5 keyframes + `proof.mp4`) — พร้อม Gate 3
+- 2026-12-23 — `/code-review` + fixes (`008-collection-shortcuts`): เพิ่ม `this._drag.isActive` guard (FR-011), คืน `accessible_name: 'Collections'`, รวบ modifier bitmask (`baseMods`/`allMods`), ตั้ง `BOARD_COLUMNS = 2`, และ extract `composer_entry_js` ใน UI proof — `make check` 124/124 PASS, `make proof MODE=fast` 6/6 PASS

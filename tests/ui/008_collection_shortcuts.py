@@ -120,6 +120,16 @@ def is_banner_visible(ctx, substring):
     """)
 
 
+def composer_entry_js(body):
+    return (
+        "const entry = globalThis.__proofWalk("
+        "global.stage, "
+        "a => a.has_style_class_name && a.has_style_class_name('todo-composer-entry') && a.visible"
+        ")[0]; "
+        + body
+    )
+
+
 def write_collections(simple_todo_dir, collections):
     with open(os.path.join(simple_todo_dir, "collections.json"), "w", encoding="utf-8") as f:
         json.dump(
@@ -254,25 +264,13 @@ def run(ctx):
     # Scene 6: Composer open -> Ctrl+Tab and Ctrl+O ignored, draft preserved
     ctx.press_key("KEY_n")
     time.sleep(0.25)
-    ctx.eval_js("""
-        const entry = globalThis.__proofWalk(
-            global.stage,
-            a => a.has_style_class_name && a.has_style_class_name('todo-composer-entry') && a.visible
-        )[0];
-        if (entry) entry.set_text('Keep this draft');
-    """)
+    ctx.eval_js(composer_entry_js("if (entry) entry.set_text('Keep this draft');"))
     time.sleep(0.1)
     press_combo(ctx, ["KEY_Control_L"], "KEY_Tab")
     press_combo(ctx, ["KEY_Control_L"], "KEY_o")
     assert get_header_collection_name(ctx) == "Personal", "Shortcuts must not switch while composer open"
     assert not is_picker_visible(ctx), "Ctrl+O must not open picker while composer open"
-    draft_text = ctx.eval_json("""
-        const entry = globalThis.__proofWalk(
-            global.stage,
-            a => a.has_style_class_name && a.has_style_class_name('todo-composer-entry') && a.visible
-        )[0];
-        return entry ? entry.get_text() : null;
-    """)
+    draft_text = ctx.eval_json(composer_entry_js("return entry ? entry.get_text() : null;"))
     assert draft_text == "Keep this draft", f"Expected draft preserved, got {draft_text!r}"
     ctx.keyframe("proof-04-composer-guard.png", "Composer open: Ctrl+Tab & Ctrl+O ignored, draft kept", repeat=8)
     ctx.press_escape()

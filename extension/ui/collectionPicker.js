@@ -5,6 +5,8 @@ import St from 'gi://St';
 
 import { loadCollectionSummary } from '../core/collectionsStorage.js';
 
+const BOARD_COLUMNS = 2;
+
 export class CollectionPicker extends St.BoxLayout {
     static {
         GObject.registerClass(this);
@@ -105,7 +107,7 @@ export class CollectionPicker extends St.BoxLayout {
         this._cardsBox.destroy_all_children();
 
         if (mode === 'board') {
-            for (let i = 0; i < registry.collections.length; i += 2) {
+            for (let i = 0; i < registry.collections.length; i += BOARD_COLUMNS) {
                 const row = new St.BoxLayout({
                     style_class: 'todo-picker-board-row',
                     x_expand: true,
@@ -255,9 +257,9 @@ export class CollectionPicker extends St.BoxLayout {
             else if (symbol === Clutter.KEY_Left)
                 delta = -1;
             else if (symbol === Clutter.KEY_Down)
-                delta = 2;
+                delta = BOARD_COLUMNS;
             else if (symbol === Clutter.KEY_Up)
-                delta = -2;
+                delta = -BOARD_COLUMNS;
             else
                 return Clutter.EVENT_PROPAGATE;
         } else {
