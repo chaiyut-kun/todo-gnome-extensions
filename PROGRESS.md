@@ -3,10 +3,10 @@
 > Agent: อ่านไฟล์นี้ตอนเริ่มทุก session และอัปเดตทุกครั้งที่จบขั้นตอนใน flow (ดู docs/WORKFLOW.md). เขียนสั้น ๆ
 
 ## Now
-- **Slice:** `007-due-date-calendar-sync` — Due Date & GNOME Calendar Sync
-- **Branch:** `007-due-date-calendar-sync` (branched from `006-move-to-collection`)
-- **Step:** Gate 2 Approved — Tasks 1–3 (`opencode`) เสร็จแล้ว กำลัง implement Tasks 4–7 (Antigravity)
-- **Task:** Tasks 4–7 (`edsCalendar.js`, GSettings/Preferences, UI, UI proof) via Antigravity (Tasks 1–3 เสร็จแล้ว)
+- **Slice:** `008-collection-shortcuts` — Keyboard Shortcuts for Switching Collections
+- **Branch:** `008-collection-shortcuts` (branched from `007-due-date-calendar-sync`)
+- **Step:** Gate 2 Approved — กำลัง implement Tasks 1–4
+- **Task:** Task 1 (`getAdjacentCollectionId` TDD)
 - **Blocked / รอ decision:** —
 
 ## Project setup
@@ -25,8 +25,9 @@
 | 004-subtasks | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | 005-folder-collections | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
 | 006-move-to-collection | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
-| 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ | |
-| 008-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
+| 007-due-date-calendar-sync | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ⬜ |
+| 008-collection-shortcuts | ✅ | ⏭️ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | 🟡 | | | |
+| 009-agent-cli (deferred) | ⏭️ | | | | | | | | | | | |
 
 ## Learning
 ระดับ: 0 ยังไม่รู้จัก · 1 เคยได้ยิน · 2 ทำได้เมื่อมีคน guide · 3 ทำเองได้ · 4 อธิบายให้คนอื่นได้
@@ -66,3 +67,8 @@
 - 2026-12-23 — Task 1 (`dateUtils.js`): `opencode` default (`subquadratic/subq-savant-1.5`) คืน `API key expired.` จึงทำ Task 1 ใน Antigravity (TDD 7 tests, `make check` 102/102 PASS) แล้วสลับ `opencode` ไปใช้ `opencode/muse-ember-1.1-free` สำหรับ Tasks 2–3
 - 2026-12-23 — Task 2 (`todoModel.js` dueDate): TDD 6 tests (`validateTodoItem`/`addTodo`/`updateTodo` set-update-clear-order/`prepareMoveToStore` preserve-on-collision) ผ่าน + `make check` 108/108 PASS
 - 2026-12-23 — Task 3 (`calendarSyncPlan.js`): TDD 14 tests (palette/UID/`pickDefaultCalendarColor` case-insensitive+deterministic fallback/`shouldSyncItem`/`buildEventPayload` year+leap boundaries/`planItemSync` add-edit-done-reopen-clear-delete-undo/`planMoveSync` id-collision) ผ่าน + `make check` 122/122 PASS
+- 2026-12-23 — `/grill-me` (Q1–Q17) + `/speckit-specify` Slice `008-collection-shortcuts` (ร่างคู่ขนานระหว่างทำ 007, ยังไม่แตก branch): สร้าง [spec.md](specs/008-collection-shortcuts/spec.md) และ [requirements.md](specs/008-collection-shortcuts/checklists/requirements.md) (14 FRs, 5 SCs, 0 `[NEEDS CLARIFICATION]`), เลื่อน agent-cli เป็น 009 — รอ Gate 1
+- 2026-12-23 — Fix P1+P2 calendar sync (`edsCalendar.js`, `todoIndicator.js`, `prefs.js`): ใช้ `CONNECT_TIMEOUT_SECONDS = 30` แทน `-1` (`uint32`), retry stale cached `ECal.Client` 1 ครั้ง, เพิ่ม `Gio.Cancellable` + guard หลัง `destroy()` / `windowClosed`, ผ่าน `make check` (122/122) และ user ทดสอบจริงแล้ว — พร้อม Gate 3 (`code-review` + PR)
+- 2026-12-23 — `/code-review` + refactor fixes (`84fbc53`): แก้ FR-014 gate `prefs.js` EDS writes ด้วย `calendar-sync-enabled`, FR-013 defer `edsCalendar.destroy()` จนงานใน queue เสร็จหลังปิดหน้าต่าง, outside-click ปิด `InlineDatePicker`, FR-008 `planItemSync` skip no-op payload, และ deduplicate `CALENDAR_SOURCE_UID_PREFIX`/`PRIORITY_LABELS.medium`/`_withClientRetry`/`_dispatchSyncOp`/`parseYearMonth` — `make check` 5/5 (123/123 PASS), รอ approve Gate 3 เพื่อเปิด PR
+- 2026-12-23 — แตก branch `008-collection-shortcuts` จาก `007-due-date-calendar-sync` (007 push ครบแล้วถึง `84fbc53`), Gate 1 Approved + `/speckit-plan`: สร้าง `plan.md`, `research.md`, `data-model.md`, `contracts/collection-shortcuts-api.md`, และ `quickstart.md` (ผ่าน Constitution Check ทั้ง pre/post-design)
+- 2026-12-23 — `writing-plans` + `/speckit-analyze` Slice `008-collection-shortcuts`: แตกงาน 4 Tasks ลง [impl-plan.md](specs/008-collection-shortcuts/impl-plan.md) (Task 1 `[AI · opencode]`, Tasks 2–4 `[AI · Antigravity]`) และตรวจความสอดคล้องครบ 14/14 FRs (0 Critical issues) — รอ Gate 2
